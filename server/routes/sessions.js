@@ -165,6 +165,7 @@ router.patch("/:id/resume", (c) => {
   const id = c.req.param("id");
   const session = db.prepare("SELECT * FROM sessions WHERE id = ?").get(id);
   if (!session) return c.json({ error: "Session not found" }, 404);
+  if (session.ended_at != null) return c.json({ error: "Session already ended" }, 409);
   if (session.paused_at == null) return c.json({ error: "Session is not paused" }, 400);
   const now = Math.floor(Date.now() / 1000);
   const delta = now - session.paused_at;
@@ -182,8 +183,11 @@ router.patch("/:id/resume", (c) => {
       "UPDATE matches SET started_at = min(started_at + ?, ?) WHERE session_id = ? AND ended_at IS NULL",
     ).run(delta, now, id);
     db.prepare(
-      "UPDATE courts SET active_from = active_from + ?, expires_at = expires_at + ? WHERE session_id = ? AND active_from IS NOT NULL",
-    ).run(delta, delta, id);
+      "UPDATE courts SET active_from = active_from + ? WHERE session_id = ? AND active_from IS NOT NULL",
+    ).run(delta, id);
+    db.prepare(
+      "UPDATE courts SET expires_at = expires_at + ? WHERE session_id = ? AND expires_at IS NOT NULL",
+    ).run(delta, id);
     // started_at shifts unclamped — it always predates the pause, and shifting
     // it is what keeps the header elapsed pill continuous across the break.
     db.prepare("UPDATE sessions SET paused_at = NULL, started_at = started_at + ? WHERE id = ?").run(
@@ -239,7 +243,7 @@ router.patch("/:id/end", (c) => {
     ).run(now, id);
     // picked but never showed up: not attendance
     db.prepare("DELETE FROM queue_entries WHERE session_id = ? AND status = 'away'").run(id);
-    db.prepare("UPDATE sessions SET ended_at = ? WHERE id = ?").run(now, id);
+    db.prepare("UPDATE sessions SET ended_at = ?, paused_at = NULL WHERE id = ?").run(now, id);
     // Reset the pool only when this is the last unended session — ending one
     // session must not wipe other live sessions' registrants, queue entries
     // and in-flight slates.
