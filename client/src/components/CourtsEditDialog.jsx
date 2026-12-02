@@ -34,6 +34,7 @@ const rowOf = (c) => ({
 
 export default function CourtsEditDialog({ session, courts, onClose }) {
   const toast = useToast();
+  const [opened] = useState(() => courts); // snapshot: Save diffs against what the user saw, not live SSE state
   const [rows, setRows] = useState(() => courts.map(rowOf));
   const [saving, setSaving] = useState(false);
   const patchRow = (i, patch) => setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
@@ -61,8 +62,9 @@ export default function CourtsEditDialog({ session, courts, onClose }) {
   async function save() {
     if (error || saving) return;
     setSaving(true);
+    const work = rows.map((r) => ({ ...r }));
     try {
-      for (const [i, r] of rows.entries()) {
+      for (const [i, r] of work.entries()) {
         const fields = { label: r.label.trim(), active_from: toTs(r.opens), expires_at: toTs(r.closes) };
         if (r.id == null) {
           if (r.remove) continue;
@@ -70,26 +72,34 @@ export default function CourtsEditDialog({ session, courts, onClose }) {
             ...fields,
             label: fields.label || `Court ${i + 1}`,
           });
+          work[i].id = court.id; // a retry after a partial failure PATCHes instead of re-adding
           if (!r.enabled) await updateCourt(court.id, { enabled: 0 });
           continue;
         }
-        const orig = courts.find((c) => c.id === r.id);
+        if (!courts.some((c) => c.id === r.id)) continue; // deleted on another device
+        const orig = opened.find((c) => c.id === r.id);
         if (r.remove) {
           await deleteCourt(r.id).catch((err) => {
             throw new Error(
               err?.status === 409
-                ? `${orig.label} has games on it — turn it off instead`
+                ? `${orig?.label ?? r.label} has games on it — turn it off instead`
                 : "Could not remove court",
             );
           });
           continue;
         }
-        const was = rowOf(orig);
+        const was = orig && rowOf(orig);
         const patch = {};
-        if (fields.label && fields.label !== orig.label) patch.label = fields.label;
-        if (r.opens !== was.opens) patch.active_from = fields.active_from;
-        if (r.closes !== was.closes) patch.expires_at = fields.expires_at;
-        if (r.enabled !== was.enabled) patch.enabled = r.enabled ? 1 : 0;
+        if (!orig) {
+          // added by an earlier attempt of this dialog: send everything
+          Object.assign(patch, { ...fields, enabled: r.enabled ? 1 : 0 });
+          if (!fields.label) delete patch.label;
+        } else {
+          if (fields.label && fields.label !== orig.label) patch.label = fields.label;
+          if (r.opens !== was.opens) patch.active_from = fields.active_from;
+          if (r.closes !== was.closes) patch.expires_at = fields.expires_at;
+          if (r.enabled !== was.enabled) patch.enabled = r.enabled ? 1 : 0;
+        }
         if (Object.keys(patch).length) await updateCourt(r.id, patch);
       }
       toast("Courts updated", "success");
@@ -97,6 +107,7 @@ export default function CourtsEditDialog({ session, courts, onClose }) {
     } catch (err) {
       toast(err?.data?.error ?? err?.message ?? "Could not save courts", "error");
     } finally {
+      setRows(work);
       setSaving(false);
     }
   }
