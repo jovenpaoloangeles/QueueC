@@ -61,18 +61,21 @@ export default function QueueGrid({
     setArriving(true);
     let done = 0;
     let last = null;
-    try {
-      for (const e of entries) {
+    let lastSrc = null;
+    const failed = [];
+    for (const e of entries) {
+      try {
         last = (await checkinPlayer(session.id, e.player_id))?.entry;
+        lastSrc = e;
         done++;
+      } catch (err) {
+        if (err?.status !== 409) failed.push(e.name); // 409 = already arrived elsewhere
       }
-    } catch (err) {
-      toast(err?.data?.error ?? "Could not check in", "error");
-    } finally {
-      setArriving(false);
     }
-    if (done === 1 && last) {
-      const { player_id, name } = entries[0];
+    setArriving(false);
+    if (failed.length) toast(`Could not check in ${failed.join(", ")}`, "error");
+    else if (done === 1 && last) {
+      const { player_id, name } = lastSrc;
       toast(`${name} arrived — wait starts now`, "success", {
         undo: () =>
           removeEntry(last.id)
@@ -131,7 +134,7 @@ export default function QueueGrid({
   function toggleSelect(entryId) {
     if (draftedIds.has(entryId)) return; // already drafted onto a court — selecting would double-book them
     if (selection.includes(entryId)) {
-      onSelectionChange(selection.filter((id) => id !== entryId));
+      onSelectionChange((prev) => prev.filter((id) => id !== entryId));
     } else if (selection.length < 4) {
       onSelectionChange([...selection, entryId]);
     }
@@ -141,7 +144,7 @@ export default function QueueGrid({
   // resting player on court
   function bench(id) {
     setEntryStatus(id, "resting")
-      .then(() => onSelectionChange(selection.filter((s) => s !== id)))
+      .then(() => onSelectionChange((prev) => prev.filter((s) => s !== id)))
       .catch((err) => toast(err?.data?.error ?? "Could not update", "error"));
   }
 
@@ -151,7 +154,7 @@ export default function QueueGrid({
     const next = entry.status === "resting" ? "waiting" : "resting";
     setEntryStatus(entry.id, next)
       .then(() => {
-        if (next === "resting") onSelectionChange(selection.filter((s) => s !== entry.id));
+        if (next === "resting") onSelectionChange((prev) => prev.filter((s) => s !== entry.id));
       })
       .catch((err) => toast(err?.data?.error ?? "Could not update", "error"));
   }
@@ -161,7 +164,7 @@ export default function QueueGrid({
   function goneHome(entry) {
     setEntryStatus(entry.id, "left")
       .then(() => {
-        onSelectionChange(selection.filter((s) => s !== entry.id));
+        onSelectionChange((prev) => prev.filter((s) => s !== entry.id));
         toast(`${entry.name} went home`, "info", {
           undo: () =>
             setEntryStatus(entry.id, entry.status).then(
@@ -179,7 +182,7 @@ export default function QueueGrid({
     if (removing) return;
     setRemoving(true);
     removeEntry(entry.id)
-      .then(() => onSelectionChange(selection.filter((s) => s !== entry.id)))
+      .then(() => onSelectionChange((prev) => prev.filter((s) => s !== entry.id)))
       .catch((err) => toast(err?.data?.error ?? "Could not remove player", "error"))
       .finally(() => {
         setRemoving(false);
@@ -218,7 +221,7 @@ export default function QueueGrid({
     if (drag.current?.status === "playing") return; // playing cards don't reorder the queue
     if (drag.current?.status === "resting") {
       setEntryStatus(dragId, "waiting")
-        .then(() => onSelectionChange(selection.filter((s) => s !== dragId)))
+        .then(() => onSelectionChange((prev) => prev.filter((s) => s !== dragId)))
         .catch((err) => toast(err?.data?.error ?? "Could not update", "error"));
       return;
     }
