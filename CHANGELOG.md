@@ -21,6 +21,10 @@ the version that matters for self-hosters).
 - Rest / Wake / Gone home / drag-to-bench no longer drop players you selected while the request was in flight.
 - Hide skill now also hides the balance verdicts (Even / Slight edge / Lopsided) on On Deck and the Start-match confirm, the new-player skill picker in check-in search, and clears a setup-screen tier filter so a hidden filter can't keep narrowing the pool.
 
+### Changed
+
+- Internal cleanup, no behavior change: removed stale docs, unused UI parts, a dead route and the lucide-react dependency; one shared "court open" check.
+
 ## [1.8.2] — 2026-12-02
 
 ### Fixed
