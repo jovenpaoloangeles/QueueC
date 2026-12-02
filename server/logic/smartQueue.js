@@ -1,4 +1,4 @@
-// Two-stage ε-lexicographic doubles matcher (queue-algorithm.md).
+// Two-stage ε-lexicographic doubles matcher (docs/algorithm.md).
 // Stage A filters C(K,4) quartets by wait sum → virtual games → skill variance
 // tolerance bands; Stage B ranks the 3 K4 splits of each survivor by team
 // balance, then partner/opponent variety. K ≤ 26, so plain loops over a
