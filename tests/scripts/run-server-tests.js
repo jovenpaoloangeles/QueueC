@@ -112,6 +112,8 @@ for (const f of [
   "server/routes/validation.test.js",
   // 2026-11-27 event feedback: not-here-yet arrivals + live court edits
   "server/routes/arrivals-courts.test.js",
+  // boots its own server on :3994 (kills + reboots it mid-test): races, junk input, crash recovery
+  "server/routes/worst-case.test.js",
   // LAST: clear-all deletes every ended session on the shared server
   "server/routes/history-delete.test.js",
 ]) {

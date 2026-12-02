@@ -71,7 +71,7 @@ async function main() {
   await api("/api/matches", "POST", {
     session_id: session.id,
     format: "singles",
-    court_number: 1,
+    court_number: (await (await fetch(`${BASE}/api/sessions/${session.id}/courts`)).json()).courts[0].id,
     team1_p1: entries["Upper D1"].id,
     team2_p1: entries["Upper D3"].id,
   });

@@ -41,7 +41,7 @@ async function run() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         session_id: session.id,
-        court_number: 1,
+        court_number: (await (await fetch(`${BASE}/sessions/${session.id}/courts`)).json()).courts[0].id,
         team1_p1: entries[0].id,
         team1_p2: entries[1].id,
         team2_p1: entries[2].id,

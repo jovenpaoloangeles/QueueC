@@ -36,7 +36,7 @@ async function main() {
   await api(`/api/sessions/${aid}/start`, "PATCH");
   const ma = await api("/api/matches", "POST", {
     session_id: aid,
-    court_number: 1,
+    court_number: (await (await fetch(`${BASE}/api/sessions/${aid}/courts`)).json()).courts[0].id,
     team1_p1: eA["Inter C1"],
     team1_p2: eA["Inter C2"],
     team2_p1: eA["Inter C3"],
@@ -77,7 +77,7 @@ async function main() {
   await api(`/api/sessions/${bid}/start`, "PATCH");
   const mb = await api("/api/matches", "POST", {
     session_id: bid,
-    court_number: 1,
+    court_number: (await (await fetch(`${BASE}/api/sessions/${bid}/courts`)).json()).courts[0].id,
     team1_p1: e1.entry.id,
     team2_p1: e2.entry.id,
   });
@@ -147,7 +147,7 @@ async function main() {
   await api(`/api/sessions/${lid}/start`, "PATCH");
   const lm = await api("/api/matches", "POST", {
     session_id: lid,
-    court_number: 1,
+    court_number: (await (await fetch(`${BASE}/api/sessions/${lid}/courts`)).json()).courts[0].id,
     team1_p1: le1.entry.id,
     team2_p1: le2.entry.id,
   });

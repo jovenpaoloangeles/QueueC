@@ -65,6 +65,12 @@ export default function EndMatchModal({ match, courtLabel, teamNames, winner, on
         },
       });
     } catch (err) {
+      // another QM device scored it first (or it was cancelled): nothing left to do here
+      if (err?.status === 404 || err?.data?.error === "Match already ended") {
+        onClose();
+        toast("Someone else already ended this match", "error");
+        return;
+      }
       toast(err?.data?.error ?? "Could not end match", "error");
       setLoading(false);
     }

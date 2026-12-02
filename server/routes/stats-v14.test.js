@@ -16,7 +16,7 @@ const api = async (path, method = "GET", body) => {
 async function play(sid, e, s1, s2) {
   const m = await api("/api/matches", "POST", {
     session_id: sid,
-    court_number: 1,
+    court_number: (await (await fetch(`${BASE}/api/sessions/${sid}/courts`)).json()).courts[0].id,
     team1_p1: e.A,
     team1_p2: e.B,
     team2_p1: e.C,

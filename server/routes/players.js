@@ -4,6 +4,14 @@ import { broadcast } from "./sse.js";
 
 const router = new Hono();
 
+// SQLite's LOWER() folds ASCII only — "Peña" and "PEÑA" would both get in
+const fold = (n) => String(n).trim().toLowerCase();
+const findByName = (name, exceptId = null) =>
+  db
+    .prepare("SELECT * FROM players")
+    .all()
+    .find((p) => p.id !== Number(exceptId) && fold(p.name) === fold(name));
+
 router.get("/", (c) => {
   const players = db
     .prepare(`
@@ -34,7 +42,7 @@ router.post("/", async (c) => {
     return c.json({ error: `skill_level must be one of: ${SKILL_LEVELS.join(", ")}` }, 400);
   }
 
-  const existing = db.prepare("SELECT * FROM players WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))").get(name);
+  const existing = findByName(name);
   if (existing) {
     return c.json({ error: "Player already exists in database", existing }, 409);
   }
@@ -61,9 +69,7 @@ router.patch("/:id", async (c) => {
     return c.json({ error: `skill_level must be one of: ${SKILL_LEVELS.join(", ")}` }, 400);
   }
 
-  const collision = db
-    .prepare("SELECT * FROM players WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) AND id != ?")
-    .get(nextName, id);
+  const collision = findByName(nextName, id);
   if (collision) {
     return c.json({ error: "Another player with this name already exists", existing: collision }, 409);
   }
