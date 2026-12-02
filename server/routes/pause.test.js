@@ -64,8 +64,8 @@ async function main() {
   assert.equal((await api(`/api/sessions/${throwaway.id}/pause`, "PATCH")).status, 400, "ended pause → 400");
   assert.equal(
     (await api(`/api/sessions/${throwaway.id}/resume`, "PATCH")).status,
-    400,
-    "resume unpaused → 400",
+    409,
+    "resume on ended session → 409",
   );
 
   // (a) live session pauses
@@ -166,6 +166,124 @@ async function main() {
   assert.equal((await api(`/api/sessions/${session.id}/resume`, "PATCH")).status, 200, "final resume → 200");
 
   await api(`/api/sessions/${session.id}/end`, "PATCH");
+  const mk = async (name, courts = 1) => {
+    const t = Math.floor(Date.now() / 1000);
+    const { session: ss } = await api("/api/sessions", "POST", {
+      name,
+      scheduled_start: t,
+      scheduled_end: t + 3600,
+      court_count: courts,
+    });
+    return ss;
+  };
+  const addPlayers = async (ss, prefix, n) => {
+    for (let i = 0; i < n; i++) {
+      const { player } = await api("/api/players", "POST", {
+        name: `${prefix} ${i}`,
+        skill_level: "intermediate",
+      });
+      await api(`/api/sessions/${ss.id}/checkin`, "POST", { player_id: player.id });
+    }
+  };
+
+  // (g) Pause -> End -> Resume is refused and leaves the ended session untouched
+  {
+    const ss = await mk("PauseEndResume");
+    await api(`/api/sessions/${ss.id}/start`, "PATCH");
+    await api(`/api/sessions/${ss.id}/pause`, "PATCH");
+    const ended = (await api(`/api/sessions/${ss.id}/end`, "PATCH")).session;
+    assert.equal(ended.paused_at, null, "end clears paused_at");
+    await Bun.sleep(1100);
+    assert.equal((await api(`/api/sessions/${ss.id}/resume`, "PATCH")).status, 409, "resume after end → 409");
+    const after = (await api(`/api/sessions/${ss.id}/detail`)).session ?? {};
+    assert.equal(after.started_at, ended.started_at, "ended session started_at unchanged");
+    assert.equal(after.ended_at, ended.ended_at, "ended session ended_at unchanged");
+    assert.equal(after.paused_at, null, "ended session stays unpaused");
+  }
+
+  // (h) resume shifts expires_at on every court, staggered or not
+  {
+    const ss = await mk("PauseCourts", 2);
+    await api(`/api/sessions/${ss.id}/start`, "PATCH");
+    const t = Math.floor(Date.now() / 1000);
+    const cs = (await readFirstState()).courts;
+    await api(`/api/courts/${cs[0].id}`, "PATCH", { active_from: t, expires_at: t + 3600 });
+    await api(`/api/courts/${cs[1].id}`, "PATCH", { expires_at: t + 3600 });
+    await api(`/api/sessions/${ss.id}/pause`, "PATCH");
+    await Bun.sleep(2100);
+    await api(`/api/sessions/${ss.id}/resume`, "PATCH");
+    const post = (await readFirstState()).courts;
+    for (const c of cs) {
+      const p = post.find((x) => x.id === c.id);
+      assert.ok(
+        p.expires_at - (t + 3600) >= 2,
+        `court ${c.id} expires_at shifted (${p.expires_at - (t + 3600)})`,
+      );
+    }
+    await api(`/api/sessions/${ss.id}/end`, "PATCH");
+  }
+
+  // (i) a mid-pause substitution credits court time only up to the pause
+  {
+    const ss = await mk("PauseSub");
+    await addPlayers(ss, "PzS", 5);
+    await api(`/api/sessions/${ss.id}/start`, "PATCH");
+    const st = await readFirstState();
+    const e = st.queue.map((x) => x.id);
+    const { match } = await api("/api/matches", "POST", {
+      session_id: ss.id,
+      court_number: st.courts[0].id,
+      team1_p1: e[0],
+      team1_p2: e[1],
+      team2_p1: e[2],
+      team2_p2: e[3],
+    });
+    await Bun.sleep(1100);
+    const pausedAt = (await api(`/api/sessions/${ss.id}/pause`, "PATCH")).session.paused_at;
+    await Bun.sleep(2100);
+    const sub = await api(`/api/matches/${match.id}/substitute`, "PATCH", {
+      out_entry: e[0],
+      in_entry: e[4],
+    });
+    assert.equal(sub.status, 200, "mid-pause substitute → 200");
+    const out = (await readFirstState()).queue.find((x) => x.id === e[0]);
+    assert.ok(
+      out.total_seconds_played <= pausedAt - match.started_at + 1,
+      `credit stops at the pause (${out.total_seconds_played} vs ${pausedAt - match.started_at})`,
+    );
+    await api(`/api/sessions/${ss.id}/end`, "PATCH");
+  }
+
+  // (j) late-arrival credit counts staged players: 4 staged (gv 0) + 4 waiting (gv 1) → median 0.5
+  {
+    const ss = await mk("PauseStaged");
+    await addPlayers(ss, "PzG", 8);
+    await api(`/api/sessions/${ss.id}/start`, "PATCH");
+    const st = await readFirstState();
+    const e = st.queue.map((x) => x.id);
+    const { match } = await api("/api/matches", "POST", {
+      session_id: ss.id,
+      court_number: st.courts[0].id,
+      team1_p1: e[0],
+      team1_p2: e[1],
+      team2_p1: e[2],
+      team2_p2: e[3],
+    });
+    await api(`/api/matches/${match.id}/end`, "PATCH", { team1_score: 21, team2_score: 5 });
+    const slate = await api("/api/matches/slate", "POST", {
+      session_id: ss.id,
+      team1_p1: e[4],
+      team1_p2: e[5],
+      team2_p1: e[6],
+      team2_p2: e[7],
+    });
+    assert.equal(slate.status, 201, "slate created");
+    const { player } = await api("/api/players", "POST", { name: "PzG Late", skill_level: "intermediate" });
+    const late = await api(`/api/sessions/${ss.id}/checkin`, "POST", { player_id: player.id });
+    assert.equal(late.entry.virt_offset, 0.5, "late credit is the median over staged + waiting");
+    await api(`/api/sessions/${ss.id}/end`, "PATCH");
+  }
+
   console.log("pause.test.js: all assertions passed");
 }
 
