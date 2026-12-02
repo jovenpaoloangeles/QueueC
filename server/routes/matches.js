@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import db from "../db.js";
+import { courtOpen } from "../logic/courtOpen.js";
 import { refillDeck } from "./automatch.js";
 import { broadcast } from "./sse.js";
 
@@ -202,11 +203,7 @@ router.patch("/:id/end", async (c) => {
 
     const freed = match.court_number;
     const court = db.prepare("SELECT * FROM courts WHERE id = ?").get(freed);
-    const usable =
-      court?.enabled &&
-      (court.active_from == null || now >= court.active_from) &&
-      (court.expires_at == null || now < court.expires_at) &&
-      (court.active_until == null || now < court.active_until);
+    const usable = courtOpen(court, now);
     if (usable) {
       const next = db
         .prepare(

@@ -117,17 +117,17 @@ export function balanceHint(m) {
   return { label: "Lopsided", tone: "text-destructive" };
 }
 
+/** Enabled and inside its open/close window at `now` (epoch s). */
+export const courtOpen = (c, now) =>
+  !!c?.enabled &&
+  (c.active_from == null || now >= c.active_from) &&
+  (c.expires_at == null || now < c.expires_at) &&
+  (c.active_until == null || now < c.active_until);
+
 /** A court with no live match and an open rental window right now. */
 export function freeCourts(courts, activeMatches, now) {
   const busy = new Set((activeMatches ?? []).map((m) => m.court_number).filter((v) => v != null));
-  return (courts ?? []).filter(
-    (c) =>
-      c.enabled &&
-      (c.active_from == null || now >= c.active_from) &&
-      (c.expires_at == null || now < c.expires_at) &&
-      (c.active_until == null || now < c.active_until) &&
-      !busy.has(c.id),
-  );
+  return (courts ?? []).filter((c) => courtOpen(c, now) && !busy.has(c.id));
 }
 
 // ponytail: fixed 2-minute threshold; per-venue config only if ever asked
