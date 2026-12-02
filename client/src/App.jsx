@@ -514,11 +514,22 @@ function LiveView() {
       toast("No active match to end", "info");
       return;
     }
+    const nameOf = (id) => queue.find((e) => e.id === id)?.name;
+    const joinTeam = (ids) => ids.filter(Boolean).map(nameOf).join(" & ");
     setEndTarget({
       match: live,
       courtLabel: courts.find((c) => c.id === live.court_number)?.label ?? `Court ${live.court_number}`,
+      teamNames: {
+        team1: joinTeam([live.team1_p1, live.team1_p2]),
+        team2: joinTeam([live.team2_p1, live.team2_p2]),
+      },
     });
   }
+
+  // close the score form if its match ended on another device
+  useEffect(() => {
+    if (endTarget && !activeMatches.some((m) => m.id === endTarget.match.id)) setEndTarget(null);
+  }, [endTarget, activeMatches]);
 
   // handler identity refreshed each render; listener registered once
   const keyHandlerRef = useRef(() => {});
@@ -662,6 +673,7 @@ function LiveView() {
         <EndMatchModal
           match={endTarget.match}
           courtLabel={endTarget.courtLabel}
+          teamNames={endTarget.teamNames}
           onClose={() => setEndTarget(null)}
           pointsToWin={session?.points_to_win}
         />
