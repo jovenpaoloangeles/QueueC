@@ -51,7 +51,6 @@ export const abortMatch = (id, historical = false) =>
 export const updateMatchTeams = (id, teams) => req("PATCH", `/matches/${id}/teams`, teams);
 export const setQueueOrder = (sessionId, order) =>
   req("PATCH", "/queue/order", { session_id: sessionId, order });
-export const getPlayerHistory = (playerId) => req("GET", `/players/${playerId}/history`);
 export const setFees = (sessionId, body) => req("PATCH", `/sessions/${sessionId}/fees`, body);
 export const setPaid = (entryId, paid) => req("PATCH", `/queue/${entryId}/paid`, { paid });
 export const substitute = (matchId, outEntry, inEntry) =>

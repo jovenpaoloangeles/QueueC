@@ -448,29 +448,6 @@ router.get("/players/:id/career", (c) => {
   return c.json(career);
 });
 
-router.get("/players/:id/history", (c) => {
-  const pid = c.req.param("id");
-
-  const rows = db
-    .prepare(`
-    SELECT
-      m.team1_score, m.team2_score,
-      qe.id as entry_id,
-      CASE WHEN m.team1_p1 = qe.id OR m.team1_p2 = qe.id THEN 1 ELSE 2 END as team
-    FROM matches m
-    JOIN queue_entries qe ON qe.player_id = ?
-      AND (m.team1_p1 = qe.id OR m.team1_p2 = qe.id OR m.team2_p1 = qe.id OR m.team2_p2 = qe.id)
-    WHERE m.ended_at IS NOT NULL
-  `)
-    .all(pid);
-
-  const wins = rows.filter(
-    (r) => (r.team === 1 && r.team1_score > r.team2_score) || (r.team === 2 && r.team2_score > r.team1_score),
-  ).length;
-
-  return c.json({ history: { wins, losses: rows.length - wins, matches_played: rows.length } });
-});
-
 // session-level shuttle adjustments (+ New shuttle button): delta on top of the
 // per-game defaults, clamped so extra can't go negative
 router.patch("/sessions/:id/shuttles", async (c) => {

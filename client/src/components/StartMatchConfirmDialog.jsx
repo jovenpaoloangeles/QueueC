@@ -9,8 +9,6 @@ import {
 } from "@/components/ui/dialog";
 import { balanceHint, cn, TIER_CLASS, titleCaseSkill } from "@/lib/utils";
 
-export { balanceHint };
-
 const names = (team) => team.map((p) => p.name).join(" & ");
 
 // skill level → draft tier-badge class — canonical map lives in lib/utils
