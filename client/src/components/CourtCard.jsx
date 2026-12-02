@@ -221,6 +221,7 @@ export default function CourtCard({
   const [showEnd, setShowEnd] = useState(false);
   const [showSub, setShowSub] = useState(false);
   const [over, setOver] = useState(false);
+  const [extending, setExtending] = useState(false);
   const toast = useToast();
   const isActive = !!match;
   const secs = isActive ? (playSeconds.get(match.id) ?? 0) : 0;
@@ -263,11 +264,15 @@ export default function CourtCard({
   const canAcceptNewMatch = !isExpired && !isNotOpen;
 
   async function handleExtend() {
+    if (extending) return;
+    setExtending(true);
     try {
       await extendCourt(court.id, 60);
       toast("Court extended by 60 min", "success");
     } catch (err) {
       toast(err?.data?.error ?? "Could not extend court", "error");
+    } finally {
+      setExtending(false);
     }
   }
 
@@ -430,6 +435,7 @@ export default function CourtCard({
                 className="rounded-full"
                 data-testid="btn-extend-court"
                 onClick={handleExtend}
+                disabled={extending}
               >
                 Extend Court (+1hr)?
               </Button>
@@ -487,6 +493,7 @@ export default function CourtCard({
                   className="rounded-full"
                   data-testid="btn-extend-court"
                   onClick={handleExtend}
+                  disabled={extending}
                 >
                   Extend Court (+1hr)?
                 </Button>
