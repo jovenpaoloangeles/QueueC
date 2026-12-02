@@ -4,17 +4,6 @@
 // balance, then partner/opponent variety. K ≤ 26, so plain loops over a
 // precomputed combination table are as fast as any tensor trick.
 
-export const SKILL_WEIGHT_MAP = {
-  newbie: 100,
-  beginner: 200,
-  lower_intermediate: 300,
-  intermediate: 400,
-  upper_intermediate: 500,
-  expert: 600,
-  advanced: 600,
-  professional: 700,
-};
-
 export const SKILL_MAP = {
   newbie: 1,
   beginner: 2,
