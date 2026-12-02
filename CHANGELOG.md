@@ -6,6 +6,19 @@ the version that matters for self-hosters).
 
 ## [Unreleased]
 
+## [1.8.2] — 2026-12-02
+
+### Fixed
+
+- Pressing Confirm twice on a score (double tap, slow Wi-Fi, or two devices) no longer counts the game twice. If another device already scored it, the score form closes and says so.
+- A match can no longer list the same player on both teams, or start on a court that isn't in this session.
+- Ending a session that already ended no longer changes its end time. Ending one that doesn't exist now returns "not found".
+- Duplicate-name checks now catch accented names in different cases, such as "Peña" and "PEÑA".
+
+### Tests
+
+- New worst-case coverage: two Queue Masters racing on the same game, court, or Smart Match; bursts of check-ins; junk input (always a 4xx, never a crash); and the server being killed mid-game and rebooted with nothing lost. In the browser: a dropped Wi-Fi connection, server errors on Start, reloading mid-game, a pause or End Session from another device, a hostile player name, and 24 players on 4 courts on a phone screen.
+
 ## [1.8.1] — 2026-11-27
 
 ### Fixed
