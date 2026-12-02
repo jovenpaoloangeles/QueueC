@@ -224,6 +224,9 @@ router.patch("/:id/fees", async (c) => {
 
 router.patch("/:id/end", (c) => {
   const id = c.req.param("id");
+  const found = db.prepare("SELECT ended_at FROM sessions WHERE id = ?").get(id);
+  if (!found) return c.json({ error: "Session not found" }, 404);
+  if (found.ended_at != null) return c.json({ error: "Session already ended" }, 409);
   const now = Math.floor(Date.now() / 1000);
   // End + reset atomically: a reset throw rolls ended_at back too, so a failed
   // end can't strand a dead session with an un-reset pool (d495f6f's harm).

@@ -107,7 +107,7 @@ async function main() {
   // Match A: doubles ids[0..3], ended 21-15
   const a = await api("/api/matches", "POST", {
     session_id: sid,
-    court_number: 1,
+    court_number: (await (await fetch(`${BASE}/api/sessions/${sid}/courts`)).json()).courts[0].id,
     team1_p1: ids[0],
     team1_p2: ids[1],
     team2_p1: ids[2],
@@ -120,7 +120,7 @@ async function main() {
   // Match B: singles ids[4] vs ids[5], still live
   const b = await api("/api/matches", "POST", {
     session_id: sid,
-    court_number: 2,
+    court_number: (await (await fetch(`${BASE}/api/sessions/${sid}/courts`)).json()).courts[1].id,
     team1_p1: ids[4],
     team2_p1: ids[5],
   });

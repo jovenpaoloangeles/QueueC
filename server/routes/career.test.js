@@ -18,7 +18,7 @@ const pid = async (name) => (await api("/api/players")).players.find((p) => p.na
 async function playDoubles(sessionId, court, a, b, c, d, s1, s2) {
   const m = await api("/api/matches", "POST", {
     session_id: sessionId,
-    court_number: court,
+    court_number: (await api(`/api/sessions/${sessionId}/courts`)).courts[court - 1].id,
     team1_p1: a,
     team1_p2: b,
     team2_p1: c,

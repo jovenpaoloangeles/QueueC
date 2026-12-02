@@ -49,7 +49,8 @@ router.post("/", async (c) => {
   const court = db
     .prepare("SELECT * FROM courts WHERE id = ? AND session_id = ?")
     .get(court_number, session_id);
-  if (court) {
+  if (!court) return c.json({ error: "Court not found in this session" }, 400);
+  {
     if (!court.enabled) return c.json({ error: "Court is disabled" }, 400);
     if (court.active_from != null && now < court.active_from)
       return c.json({ error: "Court is not open yet" }, 400);
@@ -68,7 +69,9 @@ router.post("/", async (c) => {
 
   // Backstop against double-booking: every entry must belong to this session
   // and still be waiting (mirrors the slate route's check)
-  for (const id of [team1_p1, team1_p2, team2_p1, team2_p2].filter(Boolean)) {
+  const slots = [team1_p1, team1_p2, team2_p1, team2_p2].filter(Boolean);
+  if (new Set(slots).size !== slots.length) return c.json({ error: "duplicate entry in team slots" }, 400);
+  for (const id of slots) {
     const e = db
       .prepare("SELECT status FROM queue_entries WHERE id = ? AND session_id = ?")
       .get(id, session_id);
@@ -158,6 +161,8 @@ router.patch("/:id/end", async (c) => {
 
   const match = db.prepare("SELECT * FROM matches WHERE id = ? AND state = 'active'").get(id);
   if (!match) return c.json({ error: "Match not found" }, 404);
+  // double tap / second tab: scoring twice would count the game twice
+  if (match.ended_at != null) return c.json({ error: "Match already ended" }, 409);
   if (db.prepare("SELECT paused_at FROM sessions WHERE id = ?").get(match.session_id)?.paused_at != null) {
     return c.json({ error: "Session is paused" }, 409);
   }
