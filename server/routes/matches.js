@@ -312,11 +312,14 @@ router.patch("/:id/substitute", async (c) => {
   if (!sub || sub.status !== "waiting")
     return c.json({ error: "Substitute must be waiting in this session" }, 409);
   const now = Math.floor(Date.now() / 1000);
+  // mid-pause substitution: court time stops at the pause, not at now
+  const playedTo =
+    db.prepare("SELECT paused_at FROM sessions WHERE id = ?").get(match.session_id)?.paused_at ?? now;
   db.transaction(() => {
     db.prepare(`UPDATE matches SET ${seat} = ? WHERE id = ?`).run(in_entry, match.id);
     db.prepare(
       "UPDATE queue_entries SET status = 'resting', status_updated_at = ?, rest_started_at = ?, total_seconds_played = total_seconds_played + ? WHERE id = ?",
-    ).run(now, now, Math.max(0, now - match.started_at), out_entry);
+    ).run(now, now, Math.max(0, playedTo - match.started_at), out_entry);
     db.prepare("UPDATE queue_entries SET status = 'playing', status_updated_at = ? WHERE id = ?").run(
       now,
       in_entry,
