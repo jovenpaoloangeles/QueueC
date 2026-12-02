@@ -132,3 +132,50 @@ test("54.5 matching still balances by skill while it's hidden", async ({ page })
   await expect(page.getByTestId("on-deck-count")).not.toHaveText("0");
   await expect(visibleTiers(page)).toHaveCount(0);
 });
+
+test("54.6 balance verdicts (On Deck card, Start-match confirm) hide with skill and return on Show", async ({
+  page,
+}) => {
+  await fullSetup(page, { courts: 1, playerNames: TWELVE });
+  await seedSlate(page);
+  await page.getByRole("button", { name: "Expand On Deck" }).click();
+  const onDeck = page.getByTestId("on-deck-balance").first();
+  await expect(onDeck).toBeVisible();
+  for (let i = 0; i < 4; i++) await page.locator("[data-entry-id]").nth(i).click();
+  await page.getByRole("button", { name: "Start Match" }).first().click();
+  const confirm = page.getByTestId("start-confirm-balance");
+  await expect(confirm).toBeVisible();
+  await page.getByTestId("start-confirm-cancel").click();
+
+  const btn = page.getByTestId("btn-hide-skill");
+  await btn.click();
+  await expect(onDeck).toBeHidden();
+  await page.getByRole("button", { name: "Start Match" }).first().click();
+  await expect(page.getByTestId("start-confirm-row")).toHaveCount(1);
+  await expect(confirm).toBeHidden();
+  await page.getByTestId("start-confirm-cancel").click();
+
+  await btn.click();
+  await expect(onDeck).toBeVisible();
+});
+
+test("54.7 the new-player skill picker in check-in search hides with skill", async ({ page }) => {
+  await fullSetup(page, { courts: 1, playerNames: TWELVE.slice(0, 4) });
+  await page.getByTestId("checkin-toggle").click();
+  await page.getByTestId("checkin-search").fill(`Hide Probe ${Date.now().toString(36)}`);
+  const picker = page.getByLabel("New player skill level");
+  await expect(picker).toBeVisible();
+  await page.getByTestId("btn-hide-skill").click();
+  await expect(picker).toBeHidden();
+});
+
+test("54.8 hiding skill clears a tier filter set on the setup screen", async ({ page }) => {
+  await page.goto("/");
+  const pool = page.getByTestId("player-pool");
+  await expect(pool.first()).toBeVisible();
+  const all = await pool.count();
+  await page.getByLabel("Filter tier").selectOption({ index: 1 });
+  await expect.poll(() => pool.count()).toBeLessThan(all);
+  await page.getByTestId("btn-hide-skill").click();
+  await expect.poll(() => pool.count()).toBe(all);
+});

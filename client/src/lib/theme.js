@@ -31,12 +31,14 @@ export function initSkillPrivacy() {
     hidden = localStorage.getItem(SKILL_KEY) === "1";
   } catch {}
   document.documentElement.classList.toggle("hide-skill", hidden);
+  window.dispatchEvent(new Event("queuec-skill-privacy"));
   return hidden;
 }
 
 export function toggleSkillPrivacy() {
   const hidden = !document.documentElement.classList.contains("hide-skill");
   document.documentElement.classList.toggle("hide-skill", hidden);
+  window.dispatchEvent(new Event("queuec-skill-privacy"));
   try {
     localStorage.setItem(SKILL_KEY, hidden ? "1" : "0");
   } catch {}
