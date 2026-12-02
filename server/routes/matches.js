@@ -70,6 +70,10 @@ router.post("/", async (c) => {
   // Backstop against double-booking: every entry must belong to this session
   // and still be waiting (mirrors the slate route's check)
   const slots = [team1_p1, team1_p2, team2_p1, team2_p2].filter(Boolean);
+  const singles = team1_p1 && team2_p1 && !team1_p2 && !team2_p2;
+  if (!singles && slots.length !== 4) {
+    return c.json({ error: "A match needs 2 (singles) or 4 (doubles) players" }, 400);
+  }
   if (new Set(slots).size !== slots.length) return c.json({ error: "duplicate entry in team slots" }, 400);
   for (const id of slots) {
     const e = db
@@ -381,7 +385,9 @@ router.patch("/:id/correct", async (c) => {
     if (new Set(b.players).size !== b.players.length) {
       return c.json({ error: "duplicate entry in players" }, 400);
     }
-    const inSession = db.prepare("SELECT id FROM queue_entries WHERE id = ? AND session_id = ?");
+    const inSession = db.prepare(
+      "SELECT id FROM queue_entries WHERE id = ? AND session_id = ? AND status != 'away'",
+    );
     const inLive = db.prepare(`
       SELECT 1 FROM matches
       WHERE state = 'active' AND ended_at IS NULL
