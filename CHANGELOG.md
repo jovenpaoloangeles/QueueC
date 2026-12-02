@@ -19,6 +19,7 @@ the version that matters for self-hosters).
 - The `e` shortcut now shows the player names on the score form, and the form closes if the game ended on another device.
 - "All here" keeps checking people in after one fails and names anyone it couldn't check in.
 - Rest / Wake / Gone home / drag-to-bench no longer drop players you selected while the request was in flight.
+- Hide skill now also hides the balance verdicts (Even / Slight edge / Lopsided) on On Deck and the Start-match confirm, the new-player skill picker in check-in search, and clears a setup-screen tier filter so a hidden filter can't keep narrowing the pool.
 
 ## [1.8.2] — 2026-12-02
 

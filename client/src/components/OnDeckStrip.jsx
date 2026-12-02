@@ -545,7 +545,7 @@ export default function OnDeckStrip({
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[14.5px] font-bold tracking-tight text-foreground">Next up — building</span>
         {draftHint && (
-          <span data-testid="ondeck-draft-balance" className={verdictPill(draftHint)}>
+          <span data-testid="ondeck-draft-balance" className={cn("skill-info", verdictPill(draftHint))}>
             {draftHint.label}
           </span>
         )}
@@ -827,7 +827,10 @@ export default function OnDeckStrip({
 
                     <div className="flex flex-wrap items-center gap-2">
                       {!editing && hint && (
-                        <span data-testid="on-deck-balance" className={cn("mr-auto", verdictPill(hint))}>
+                        <span
+                          data-testid="on-deck-balance"
+                          className={cn("skill-info mr-auto", verdictPill(hint))}
+                        >
                           {hint.label}
                         </span>
                       )}

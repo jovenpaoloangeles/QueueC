@@ -333,7 +333,7 @@ export default function PlayerSearchAdd({
               </span>
               <select
                 aria-label="New player skill level"
-                className="rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground"
+                className="rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground skill-info"
                 value={newPlayerSkill}
                 onChange={(e) => setNewPlayerSkill(e.target.value)}
               >

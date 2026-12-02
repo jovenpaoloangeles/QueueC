@@ -49,7 +49,7 @@ function Row({ m, testid }) {
       <div className="flex gap-2 text-[11px] text-muted-foreground">
         <span>{m.format === "singles" ? "Singles" : "Doubles"}</span>
         {hint && (
-          <span data-testid="start-confirm-balance" className={hint.tone}>
+          <span data-testid="start-confirm-balance" className={cn("skill-info", hint.tone)}>
             {hint.label}
           </span>
         )}

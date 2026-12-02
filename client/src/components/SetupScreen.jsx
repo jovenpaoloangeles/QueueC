@@ -252,6 +252,11 @@ export default function SetupScreen({ draft }) {
   const [tierFilter, setTierFilter] = useState(""); // '' = all tiers
   const [starting, setStarting] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  useEffect(() => {
+    const clear = () => document.documentElement.classList.contains("hide-skill") && setTierFilter("");
+    window.addEventListener("queuec-skill-privacy", clear);
+    return () => window.removeEventListener("queuec-skill-privacy", clear);
+  }, []);
 
   function loadPlayers() {
     setLoading(true);
@@ -694,7 +699,7 @@ export default function SetupScreen({ draft }) {
                   </span>
                 )}
                 {!loading && !fetchError && pool.length > 0 && visiblePool.length === 0 && (
-                  <span className="text-xs text-muted-foreground">No players in this tier.</span>
+                  <span className="skill-info text-xs text-muted-foreground">No players in this tier.</span>
                 )}
                 <div
                   className="max-h-[34rem] flex-1 min-h-0 overflow-y-auto rounded-md border border-border pr-0.5"
