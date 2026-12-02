@@ -110,7 +110,7 @@ export function checkinPlayer(
   // behind players who've been playing all session.
   const gVirts = db
     .prepare(
-      "SELECT games_played + virt_offset AS gv FROM queue_entries WHERE session_id = ? AND status IN ('waiting','playing','resting')",
+      "SELECT games_played + virt_offset AS gv FROM queue_entries WHERE session_id = ? AND status IN ('waiting','playing','resting','staged')",
     )
     .all(sessionId)
     .map((r) => r.gv)
