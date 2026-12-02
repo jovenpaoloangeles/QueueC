@@ -12,6 +12,8 @@ the version that matters for self-hosters).
 - Resume now moves every court's closing time by the pause length, not just courts with a staggered opening time.
 - A substitution made during a pause no longer credits the player coming off with the paused minutes.
 - A late arrival's starting credit now counts players on deck (staged) as active, like waiting, playing and resting players.
+- Bad API input is a clean 400 instead of a 500 or a stored impossible state: matches need a full singles or doubles lineup, a court's `enabled` must be 0/1/boolean, player names and court labels must be text (a bad court label no longer leaves a court-less session), and new courts get a default label.
+- Corrections to a finished game can no longer use a player who is away, which could block ending the session. Checking in an away player through the attendance route now arrives them. Editing a court's duration counts from the court's own opening time, not the session start.
 
 ## [1.8.2] — 2026-12-02
 

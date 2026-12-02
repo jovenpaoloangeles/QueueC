@@ -126,6 +126,60 @@ async function main() {
   assert.equal(goodAtt.status, 201);
   assert.equal(goodAtt.entry.checked_in_at, now);
 
+  // --- plan 013: complete lineups, enabled flag, text names, away corrections, away arrival, duration anchor ---
+  const lineup = (extra) => ({ session_id: sid, court_number: court.id, ...extra });
+  await api(`/api/matches/${m.id}/end`, "PATCH", { team1_score: 21, team2_score: 10 });
+  const w = [];
+  for (let i = 0; i < 4; i++) {
+    const p = (await api("/api/players", "POST", { name: `${tag} w${i}`, skill_level: "beginner" })).player;
+    w.push((await api(`/api/sessions/${sid}/checkin`, "POST", { player_id: p.id })).entry.id);
+  }
+  assert.equal((await api("/api/matches", "POST", lineup({ team1_p1: w[0] }))).status, 400, "one seat");
+  assert.equal(
+    (await api("/api/matches", "POST", lineup({ team1_p1: w[0], team1_p2: w[1], team2_p1: w[2] }))).status,
+    400,
+    "three seats",
+  );
+
+  assert.equal((await api(`/api/courts/${court.id}`, "PATCH", { enabled: null })).status, 400);
+  assert.equal((await api(`/api/courts/${court.id}`, "PATCH", { enabled: "off" })).status, 400);
+  const en = await api(`/api/courts/${court.id}`, "PATCH", { enabled: true });
+  assert.equal(en.status, 200);
+  assert.equal(en.court.enabled, 1);
+
+  assert.equal((await api("/api/players", "POST", { name: 42 })).status, 400);
+  const before = (await api("/api/sessions/active")).session?.id;
+  const badLabel = await api("/api/sessions", "POST", {
+    name: `${tag} lbl`,
+    scheduled_start: now,
+    scheduled_end: now + 3600,
+    courts: [{ label: 1 }],
+  });
+  assert.equal(badLabel.status, 400);
+  assert.equal((await api("/api/sessions/active")).session?.id, before, "no half-made session");
+
+  const away = (await api("/api/players", "POST", { name: `${tag} away`, skill_level: "beginner" })).player;
+  const awayEntry = (await api(`/api/sessions/${sid}/checkin`, "POST", { player_id: away.id, away: true }))
+    .entry;
+  assert.equal(awayEntry.status, "away");
+  const corr = await api(`/api/matches/${m.id}/correct`, "PATCH", {
+    players: [awayEntry.id, e[1], e[2], e[3]],
+  });
+  assert.equal(corr.status, 400, "away entry rejected in a correction");
+  const arrived = await api(`/api/sessions/${sid}/attendance`, "POST", { player_id: away.id });
+  assert.equal(arrived.status, 201);
+  assert.equal(arrived.entry.status, "waiting");
+
+  const c2 = (await api(`/api/sessions/${sid}/courts`, "POST", { label: "D", duration_minutes: 60 })).court;
+  const future = now + 600;
+  await api(`/api/courts/${c2.id}`, "PATCH", { active_from: future });
+  const d1 = await api(`/api/courts/${c2.id}`, "PATCH", { duration_minutes: 90 });
+  assert.equal(d1.court.expires_at, future + 5400, "anchors on the court's own later start");
+  await api(`/api/courts/${c2.id}`, "PATCH", { active_from: now - 3600 });
+  const d2 = await api(`/api/courts/${c2.id}`, "PATCH", { duration_minutes: 90 });
+  const startedAt = (await api("/api/sessions/active")).session.started_at;
+  assert.equal(d2.court.expires_at, startedAt + 5400, "never anchors before the session started");
+
   console.log("validation.test.js: all assertions passed");
 }
 

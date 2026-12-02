@@ -35,11 +35,19 @@ router.post("/sessions/:id/courts", async (c) => {
   const expires_at =
     b.expires_at !== undefined ? b.expires_at : dur && session.started_at != null ? now + dur * 60 : null;
 
+  const n = db.prepare("SELECT COUNT(*) AS c FROM courts WHERE session_id = ?").get(id).c + 1;
   const { lastInsertRowid } = db
     .prepare(
       "INSERT INTO courts (session_id, label, duration_minutes, expires_at, active_from, active_until) VALUES (?, ?, ?, ?, ?, ?)",
     )
-    .run(id, label, dur, expires_at, active_from ?? null, active_until ?? null);
+    .run(
+      id,
+      String(label ?? "").trim() || `Court ${n}`,
+      dur,
+      expires_at,
+      active_from ?? null,
+      active_until ?? null,
+    );
   const court = db.prepare("SELECT * FROM courts WHERE id = ?").get(lastInsertRowid);
   broadcast();
   return c.json({ court }, 201);
@@ -54,6 +62,9 @@ router.patch("/courts/:id", async (c) => {
   if (!court) return c.json({ error: "Court not found" }, 404);
   const bad = badTime({ active_from, active_until, expires_at });
   if (bad) return c.json({ error: bad }, 400);
+  if (enabled !== undefined && ![0, 1, true, false].includes(enabled)) {
+    return c.json({ error: "enabled must be 0 or 1" }, 400);
+  }
   const session = db.prepare("SELECT * FROM sessions WHERE id = ?").get(court.session_id);
 
   const nextLabel = label !== undefined ? String(label).trim() || court.label : court.label;
@@ -71,14 +82,14 @@ router.patch("/courts/:id", async (c) => {
     if (nextDur == null) {
       nextExpires = null;
     } else if (session?.started_at != null) {
-      const base = session.started_at;
+      const base = Math.max(court.active_from ?? session.started_at, session.started_at);
       nextExpires = base + nextDur * 60;
     } else {
       nextExpires = null;
     }
   }
 
-  const nextEnabled = enabled !== undefined ? enabled : court.enabled;
+  const nextEnabled = enabled !== undefined ? (enabled ? 1 : 0) : court.enabled;
 
   db.prepare(
     "UPDATE courts SET label = ?, active_from = ?, active_until = ?, duration_minutes = ?, expires_at = ?, enabled = ? WHERE id = ?",

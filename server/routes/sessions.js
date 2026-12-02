@@ -77,18 +77,21 @@ router.post("/", async (c) => {
   if (![11, 15, 21, 31].includes(pointsToWin)) {
     return c.json({ error: "points_to_win must be one of 11, 15, 21, 31" }, 400);
   }
+  if (Array.isArray(courts) && courts.some((cfg) => cfg?.label != null && typeof cfg.label !== "string")) {
+    return c.json({ error: "court label must be text" }, 400);
+  }
   const order = checkin_order ?? "alphabetical";
-  const { lastInsertRowid } = db
-    .prepare(
-      "INSERT INTO sessions (name, scheduled_start, scheduled_end, court_count, checkin_order, max_consecutive, rest_games, points_to_win) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-    .run(name, scheduled_start, scheduled_end, count, order, maxConsec, restGames, pointsToWin);
 
   // seed courts (custom configuration array or default Court 1..N)
   const insertCourt = db.prepare(
     "INSERT INTO courts (session_id, label, duration_minutes, active_from, active_until, opens_after) VALUES (?, ?, ?, ?, ?, ?)",
   );
-  db.transaction(() => {
+  const lastInsertRowid = db.transaction(() => {
+    const { lastInsertRowid } = db
+      .prepare(
+        "INSERT INTO sessions (name, scheduled_start, scheduled_end, court_count, checkin_order, max_consecutive, rest_games, points_to_win) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(name, scheduled_start, scheduled_end, count, order, maxConsec, restGames, pointsToWin);
     if (Array.isArray(courts) && courts.length > 0) {
       courts.forEach((cfg, idx) => {
         const label = (cfg?.label ?? "").trim() || `Court ${idx + 1}`;
@@ -104,6 +107,7 @@ router.post("/", async (c) => {
         insertCourt.run(lastInsertRowid, `Court ${i}`, null, null, null, null);
       }
     }
+    return lastInsertRowid;
   })();
 
   const session = db.prepare("SELECT * FROM sessions WHERE id = ?").get(lastInsertRowid);

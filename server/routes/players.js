@@ -35,6 +35,9 @@ router.get("/", (c) => {
 
 router.post("/", async (c) => {
   const body = await c.req.json().catch(() => ({}));
+  if (body.name !== undefined && typeof body.name !== "string") {
+    return c.json({ error: "Name must be text" }, 400);
+  }
   const name = (body.name ?? "").trim();
   const skill_level = normalizeSkill(body.skill_level ?? "intermediate");
   if (!name) return c.json({ error: "Name is required" }, 400);
