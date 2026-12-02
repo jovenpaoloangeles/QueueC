@@ -14,6 +14,11 @@ the version that matters for self-hosters).
 - A late arrival's starting credit now counts players on deck (staged) as active, like waiting, playing and resting players.
 - Bad API input is a clean 400 instead of a 500 or a stored impossible state: matches need a full singles or doubles lineup, a court's `enabled` must be 0/1/boolean, player names and court labels must be text (a bad court label no longer leaves a court-less session), and new courts get a default label.
 - Corrections to a finished game can no longer use a player who is away, which could block ending the session. Checking in an away player through the attendance route now arrives them. Editing a court's duration counts from the court's own opening time, not the session start.
+- Edit courts no longer reverts a change made on another device (Extend, rename, re-time), survives a court deleted elsewhere, and a retried Save no longer adds the same new court twice.
+- Extend Court (+1hr) can't be double-fired by a double tap.
+- The `e` shortcut now shows the player names on the score form, and the form closes if the game ended on another device.
+- "All here" keeps checking people in after one fails and names anyone it couldn't check in.
+- Rest / Wake / Gone home / drag-to-bench no longer drop players you selected while the request was in flight.
 
 ## [1.8.2] — 2026-12-02
 
