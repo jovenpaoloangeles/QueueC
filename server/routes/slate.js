@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import db from "../db.js";
+import { courtOpen } from "../logic/courtOpen.js";
 import { broadcast } from "./sse.js";
 
 const router = new Hono();
@@ -156,12 +157,7 @@ router.post("/matches/:id/start", async (c) => {
       "SELECT id FROM matches WHERE session_id = ? AND state = 'active' AND ended_at IS NULL AND court_number = ?",
     )
     .get(m.session_id, court.id);
-  const courtFree =
-    court.enabled === 1 &&
-    (court.active_from == null || now >= court.active_from) &&
-    (court.expires_at == null || now < court.expires_at) &&
-    (court.active_until == null || now < court.active_until) &&
-    !occupied;
+  const courtFree = courtOpen(court, now) && !occupied;
   if (!courtFree) return c.json({ error: "Court is not free" }, 409);
 
   const entryIds = [m.team1_p1, m.team1_p2, m.team2_p1, m.team2_p2].filter(Boolean);

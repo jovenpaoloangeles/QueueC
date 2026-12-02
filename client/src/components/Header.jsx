@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { pauseSession, resumeSession } from "@/api";
 import { Button } from "@/components/ui/button";
 import { toggleSkillPrivacy, toggleTheme } from "@/lib/theme";
-import { cn, fmtClock, fmtDur, netWait } from "@/lib/utils";
+import { cn, courtOpen, fmtClock, fmtDur, netWait } from "@/lib/utils";
 import EndSessionConfirmDialog from "./EndSessionConfirmDialog.jsx";
 import { useToast } from "./Toast.jsx";
 
@@ -72,13 +72,7 @@ export default function Header({
   const stats = sseData?.stats;
   const serverTime = sseData?.serverTime ?? Math.floor(Date.now() / 1000);
 
-  const courtsLive = courts.filter(
-    (c) =>
-      c.enabled &&
-      (c.expires_at == null || serverTime < c.expires_at) &&
-      (c.active_from == null || serverTime >= c.active_from) &&
-      (c.active_until == null || serverTime < c.active_until),
-  ).length;
+  const courtsLive = courts.filter((c) => courtOpen(c, serverTime)).length;
 
   // staged entries are excluded server-side from the SSE queue; drafted entries
   // (sitting in a court's lineup slots) are held locally and don't read as available

@@ -1,20 +1,16 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EMPTY_DRAFT } from "@/lib/dnd";
-import { cn, fmtWall } from "@/lib/utils";
+import { cn, courtOpen, fmtWall } from "@/lib/utils";
 import CourtCard from "./CourtCard.jsx";
 import CourtsEditDialog from "./CourtsEditDialog.jsx";
 
 function isLive(court, serverTime) {
-  if (!court.enabled) return false;
-  if (court.active_from != null && serverTime < court.active_from) return false;
-  if (court.active_until != null && serverTime >= court.active_until) return false;
   // Independent countdown expiry: court removed from the active available pool
   // once remaining_ms <= 0, UNLESS a match is actively in progress (handled
   // gracefully in CourtCard via `isExpiring` — the card shows a Last Game badge
   // and remains visible until the active match ends).
-  if (court.expires_at != null && serverTime >= court.expires_at) return false;
-  return true;
+  return courtOpen(court, serverTime);
 }
 
 export default function CourtsRow({
