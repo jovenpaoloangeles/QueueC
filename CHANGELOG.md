@@ -6,6 +6,13 @@ the version that matters for self-hosters).
 
 ## [Unreleased]
 
+### Fixed
+
+- Resuming a session that was already ended (a stale tab after Pause then End) is refused, so it can no longer rewrite that session's history. Ending a session also clears its pause.
+- Resume now moves every court's closing time by the pause length, not just courts with a staggered opening time.
+- A substitution made during a pause no longer credits the player coming off with the paused minutes.
+- A late arrival's starting credit now counts players on deck (staged) as active, like waiting, playing and resting players.
+
 ## [1.8.2] — 2026-12-02
 
 ### Fixed
