@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:offline": "vite build --config vite.offline.config.js && cp dist-offline/offline.html dist-offline/index.html"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
