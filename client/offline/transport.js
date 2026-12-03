@@ -45,7 +45,14 @@ export function installTransport(app, engine, currentState) {
       });
     }
     if (url.pathname === "/api/offline/restore" && req.method === "POST") {
-      engine.replace(new Uint8Array(await req.arrayBuffer()));
+      try {
+        engine.replace(new Uint8Array(await req.arrayBuffer()));
+      } catch {
+        return new Response(JSON.stringify({ error: "Not a QueueC backup" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
       await persist();
       return new Response(null, { status: 204 });
     }

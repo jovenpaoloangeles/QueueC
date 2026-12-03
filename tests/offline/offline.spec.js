@@ -126,3 +126,18 @@ test("O.5 backup then restore brings the old data back", async ({ page }, testIn
   expect(after).not.toContain("Extra");
   expect(after).toEqual(expect.arrayContaining(["Ann", "Bob", "Cy", "Di"]));
 });
+
+test("O.6 restoring a file that isn't a backup is refused and keeps the data", async ({ page }) => {
+  await boot(page);
+  await api(page, "/api/players", "POST", { name: "Keeper", skill_level: "intermediate" });
+  page.once("dialog", (d) => d.accept());
+  await page.getByTestId("offline-restore-input").setInputFiles({
+    name: "x.db",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("not a database"),
+  });
+  await expect(page.getByTestId("toast")).toHaveAttribute("data-toast-type", "error");
+  await page.reload();
+  await expect(page.getByTestId("start-session")).toBeVisible();
+  expect((await api(page, "/api/players")).players.map((p) => p.name)).toContain("Keeper");
+});

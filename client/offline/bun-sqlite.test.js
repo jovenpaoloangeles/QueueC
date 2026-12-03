@@ -51,4 +51,14 @@ const db2 = makeDatabase(SQL, bytes);
 assert.deepEqual(db2.prepare("SELECT n FROM p WHERE id <= 2 ORDER BY id").all(), [{ n: "a" }, { n: "b" }]);
 assert.equal(db2.prepare("SELECT COUNT(*) AS c FROM p").get().c, count());
 
+// a bad restore file is rejected and leaves the current data readable
+const dbR = makeDatabase(SQL, bytes);
+dbR.exec(
+  "CREATE TABLE players (id INTEGER); CREATE TABLE sessions (id INTEGER); INSERT INTO players VALUES (7);",
+);
+assert.throws(() => dbR.replace(new Uint8Array([1, 2, 3])), /Not a QueueC backup/);
+assert.equal(dbR.prepare("SELECT id FROM players").get().id, 7);
+dbR.replace(dbR.export()); // a valid backup is accepted
+assert.equal(dbR.prepare("SELECT id FROM players").get().id, 7);
+
 console.log("bun-sqlite.test.js: all assertions passed");
