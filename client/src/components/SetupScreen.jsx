@@ -259,7 +259,8 @@ function OfflineBackup() {
     e.target.value = "";
     if (!file || !window.confirm("Replace all data on this iPad with the backup?")) return;
     try {
-      await fetch("/api/offline/restore", { method: "POST", body: file });
+      const res = await fetch("/api/offline/restore", { method: "POST", body: file });
+      if (!res.ok) return toast("That file isn't a QueueC backup", "error");
       location.reload();
     } catch {
       toast("Could not restore", "error");

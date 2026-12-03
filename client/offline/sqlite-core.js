@@ -66,6 +66,18 @@ export function makeDatabase(SQL, bytes) {
       return out;
     },
     replace(bytes) {
+      // validate in a temp handle first so a bad file leaves the current data untouched
+      let probe;
+      try {
+        probe = new SQL.Database(bytes);
+        const t = probe.exec("SELECT name FROM sqlite_master WHERE type='table'");
+        const names = (t[0]?.values ?? []).map((r) => r[0]);
+        if (!names.includes("players") || !names.includes("sessions")) throw new Error("missing tables");
+      } catch {
+        throw new Error("Not a QueueC backup");
+      } finally {
+        probe?.close();
+      }
       inner.close();
       depth = 0;
       open(bytes);
