@@ -235,6 +235,68 @@ const syncCourts = (prev, n) => {
  * check in each selected player → start. `draft` is a leftover un-started
  * session (legacy / failed earlier attempt) and is ended before creating.
  */
+// Offline (single-iPad) build only: data lives in this browser, so offer a file backup.
+function OfflineBackup() {
+  const toast = useToast();
+  const input = useRef(null);
+  const backup = async () => {
+    try {
+      const res = await fetch("/api/offline/backup");
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `queuec-backup-${new Date().toISOString().slice(0, 10)}.db`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast("Could not back up", "error");
+    }
+  };
+  const restore = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !window.confirm("Replace all data on this iPad with the backup?")) return;
+    try {
+      await fetch("/api/offline/restore", { method: "POST", body: file });
+      location.reload();
+    } catch {
+      toast("Could not restore", "error");
+    }
+  };
+  return (
+    <div className="flex justify-center gap-2">
+      <Button
+        variant="outline"
+        size="xs"
+        className="rounded-full"
+        data-testid="offline-backup"
+        onClick={backup}
+      >
+        Back up data
+      </Button>
+      <Button
+        variant="outline"
+        size="xs"
+        className="rounded-full"
+        data-testid="offline-restore"
+        onClick={() => input.current?.click()}
+      >
+        Restore…
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept=".db,application/vnd.sqlite3,application/octet-stream"
+        data-testid="offline-restore-input"
+        onChange={restore}
+      />
+    </div>
+  );
+}
+
 export default function SetupScreen({ draft }) {
   const toast = useToast();
   const [name, setName] = useState(fmtSessionName);
@@ -759,6 +821,7 @@ export default function SetupScreen({ draft }) {
             </span>
           )}
         </div>
+        {import.meta.env.VITE_OFFLINE && <OfflineBackup />}
       </div>
     </div>
   );
