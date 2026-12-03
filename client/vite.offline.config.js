@@ -51,7 +51,14 @@ export default defineConfig({
   build: {
     outDir: "dist-offline",
     target: "es2022",
-    rollupOptions: { input: "offline.html" },
+    rollupOptions: {
+      input: "offline.html",
+      output: {
+        // server modules import each other in a cycle (sse <-> logic); keep hono a leaf
+        // chunk so `new Hono()` never runs before the class is defined
+        manualChunks: (id) => (id.includes("/hono/") ? "hono" : undefined),
+      },
+    },
   },
   server: { fs: { allow: [".."] } },
 });
