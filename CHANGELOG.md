@@ -6,6 +6,10 @@ the version that matters for self-hosters).
 
 ## [Unreleased]
 
+### Added
+
+- Offline single-iPad build (`build:offline`): the whole app runs in the browser, works without a network after the first visit, with Backup/Restore.
+
 ### Fixed
 
 - Resuming a session that was already ended (a stale tab after Pause then End) is refused, so it can no longer rewrite that session's history. Ending a session also clears its pause.

@@ -48,6 +48,9 @@ jobs:
       - name: E2E tests
         run: bun run --cwd tests test:e2e
 
+      - name: Offline build e2e
+        run: bun run --cwd tests test:offline
+
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4
