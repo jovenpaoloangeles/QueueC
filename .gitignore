@@ -2,6 +2,7 @@
 queuec.db*
 node_modules/
 dist/
+dist-offline/
 .env
 .superpowers/
 .playwright-mcp/
