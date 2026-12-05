@@ -8,7 +8,7 @@ the version that matters for self-hosters).
 
 ### Added
 
-- **Import…** on the setup screen: pick a `.txt`, `.csv` or `.json` roster and see a preview, then import. New names are registered, names already registered are matched, and everyone in the file is selected for the session. Text files take one name per line, optionally followed by `, skill`; JSON takes a list of names or `{ "name", "skill_level" }` objects. Works in the offline iPad build too.
+- **Import…** on the setup screen: pick a `.txt`, `.csv` or `.json` roster and see a preview, then import. New names are registered, names already registered are matched, and everyone in the file is selected for the session. Text files take one name per line (list numbers like `1.` are ignored), optionally followed by `, skill`; JSON takes a list of names or `{ "name", "skill_level" }` objects. Works in the offline iPad build too.
 
 ## [1.9.0] — 2026-12-05
 
