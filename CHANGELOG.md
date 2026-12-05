@@ -8,7 +8,7 @@ the version that matters for self-hosters).
 
 ### Fixed
 
-- The self-refilling On Deck no longer puts the same four players together game after game. It always leaves at least 4 players waiting, so each new lineup is picked from 8 or more instead of from only the 4 who just came off court. In a 20-player, 2-court test run, 40 games went from 7 different foursomes (one repeated 8 times) to 40. With a small group (fewer than 4 waiting beyond the deck), the deck now runs empty sooner and the queue master taps Smart Match.
+- The self-refilling On Deck no longer puts the same four players together game after game. It always leaves at least 4 players waiting, so each new lineup is picked from 8 or more instead of from only the 4 who just came off court. In a 20-player, 2-court test run, 40 games went from 7 different foursomes (one repeated 8 times) to 40. When the deck is empty it still takes one lineup from 5 or more waiting, so play keeps flowing; only when exactly the 4 who just finished are free does the court wait for a Smart Match tap.
 
 ## [1.9.1] — 2026-12-05
 

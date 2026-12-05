@@ -162,7 +162,13 @@ export function refillDeck(sessionId, now = Math.floor(Date.now() / 1000)) {
   // lineup can only be the 4 who walk off court, so the same quartet replays
   // over and over (a 20-player / 2-court night with a full deck did exactly
   // that). Keeping 4 back means every refill picks from at least 8.
-  const slateMax = Math.floor(waitingOf(sessionId).length / 4) - 1;
+  // Exception: an empty deck takes one lineup from 5+ waiting (someone besides
+  // the 4 who just finished), so the night keeps flowing without a tap.
+  const waiting = waitingOf(sessionId).length;
+  const deckEmpty = !db
+    .prepare("SELECT 1 FROM matches WHERE session_id = ? AND state = 'slated' AND ended_at IS NULL")
+    .get(sessionId);
+  const slateMax = Math.max(Math.floor(waiting / 4) - 1, deckEmpty && waiting >= 5 ? 1 : 0);
   if (slateMax < 1) return [];
   const plan = computePlanFor(sessionId, s, now, { slateOnly: true, slateMax });
   return insertSlates(sessionId, plan.slate, now);
