@@ -2,7 +2,7 @@
 // JSON: an array of names or { name, skill_level | skill | level } objects,
 // or { players: [...] }. Text/CSV: one player per line, optionally
 // "Name, skill" or "Name<TAB>skill"; blank lines, "#" comments and a
-// "name,…" header are skipped. A trailing part that isn't a known skill stays
+// "name,…" header are skipped; list numbering/bullets ("1. ", "- ") is dropped. A trailing part that isn't a known skill stays
 // part of the name ("Dela Paz, Elcid"). Unknown skills are dropped and listed
 // in `unknownSkill` so the preview can say so; the server then defaults them.
 import { SKILL_TIERS } from "./utils.js";
@@ -24,7 +24,7 @@ export function toSkill(raw) {
 function fromText(text) {
   const rows = [];
   for (const [i, line] of text.split(/\r?\n/).entries()) {
-    const t = line.trim();
+    const t = line.trim().replace(/^(\d+[.)]|[-*•])\s+/, ""); // "1. Ana", "- Ana"
     if (!t || t.startsWith("#")) continue;
     if (i === 0 && /^name\s*([,\t]|$)/i.test(t)) continue;
     const cut = Math.max(t.lastIndexOf(","), t.lastIndexOf("\t"));

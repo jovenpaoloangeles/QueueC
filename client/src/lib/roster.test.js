@@ -30,5 +30,11 @@ assert.deepEqual(parseRoster('"Ivy"\r\nJo,expert\r\n').players, [
   { name: "Ivy" },
   { name: "Jo", skill_level: "expert" },
 ]);
+assert.deepEqual(parseRoster("1. Joven\n2) Ruel Cadubla, expert\n- Cess (Bien's +1)\n10. Lars").players, [
+  { name: "Joven" },
+  { name: "Ruel Cadubla", skill_level: "expert" },
+  { name: "Cess (Bien's +1)" },
+  { name: "Lars" },
+]);
 assert.throws(() => parseRoster('{"nope":1}'));
 console.log("roster.test ok");
