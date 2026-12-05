@@ -200,8 +200,9 @@ async function multiSlateTests() {
 }
 
 // Deck auto-refill: when a match ends and the next lineup steps onto the court,
-// the deck is topped back up to SLATE_CAP from the waiting queue. ▶ Start now
-// and an empty deck deliberately do not refill.
+// the deck is topped back up to SLATE_CAP from the waiting queue — but only
+// with 8+ waiting, so the matcher has a choice and the 4 who just finished
+// aren't replayed together. ▶ Start now and an empty deck do not refill.
 async function refillTests() {
   const api = (path, method = "GET", body) =>
     fetch(`${BASE}${path}`, {
@@ -247,22 +248,22 @@ async function refillTests() {
     await end(st.activeMatches[0].id);
     st = await snap();
     assert.deepEqual(ids4(st.activeMatches[0]), w.slice(4, 8), "the top lineup was promoted");
-    assert.equal(
-      st.slatedMatches.length,
-      3,
-      "deck back at the cap (one refill replaced the promoted lineup)",
-    );
-    assert.deepEqual(
-      num(st.slatedMatches.flatMap(ids4)),
-      num([...w.slice(8, 16), ...w.slice(0, 4)]),
-      "the refill staged exactly the four players who just finished",
-    );
-    assert.equal(await waitingCount(), 0, "nobody left waiting");
+    assert.equal(st.slatedMatches.length, 2, "only the 4 who just finished are waiting — no refill");
+    assert.equal(await waitingCount(), 4);
+
+    await end(st.activeMatches[0].id);
+    st = await snap();
+    assert.deepEqual(ids4(st.activeMatches[0]), w.slice(8, 12), "the next lineup was promoted");
+    assert.equal(st.slatedMatches.length, 2, "8 waiting → one lineup planned");
+    assert.equal(await waitingCount(), 4);
+    const fresh = num(ids4(st.slatedMatches.at(-1)));
+    assert.notDeepEqual(fresh, num(w.slice(0, 4)), "the refill mixes the two finished groups…");
+    assert.notDeepEqual(fresh, num(w.slice(4, 8)), "…instead of replaying either one");
   } finally {
     await api(`/sessions/${session.id}/end`, "PATCH");
   }
 
-  // B. 8 players, 1 court — the four returners are re-planned as the next lineup
+  // B. 8 players, 1 court — the four returners alone are not re-planned
   session = await mkSession(8, 1, "RefillB");
   try {
     const w = (await snap()).queue.map((e) => e.id);
@@ -273,8 +274,12 @@ async function refillTests() {
     await end(st.activeMatches[0].id);
     st = await snap();
     assert.deepEqual(ids4(st.activeMatches[0]), w.slice(4, 8), "the deck lineup was promoted");
-    assert.equal(st.slatedMatches.length, 1, "deck refilled from the four returners");
-    assert.deepEqual(num(ids4(st.slatedMatches[0])), num(w.slice(0, 4)), "…made of exactly those four");
+    assert.equal(
+      st.slatedMatches.length,
+      0,
+      "the four returners are not re-planned as a lineup by themselves",
+    );
+    assert.equal(await waitingCount(), 4);
   } finally {
     await api(`/sessions/${session.id}/end`, "PATCH");
   }
