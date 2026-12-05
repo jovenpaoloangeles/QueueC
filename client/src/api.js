@@ -33,6 +33,7 @@ export const getSessionDetail = (id) => req("GET", `/sessions/${id}/detail`);
 export const deleteSession = (id) => req("DELETE", `/sessions/${id}`);
 export const clearHistory = () => req("DELETE", "/sessions?all=1");
 export const createPlayer = (data) => req("POST", "/players", data);
+export const importPlayers = (players) => req("POST", "/players/import", { players });
 export const updatePlayer = (id, data) => req("PATCH", `/players/${id}`, data);
 // away: on the session list but not at the venue yet (no wait clock until they check in)
 export const checkinPlayer = (sessionId, playerId, { away = false } = {}) =>
