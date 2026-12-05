@@ -6,6 +6,10 @@ the version that matters for self-hosters).
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-05
+
+Offline iPad build, plus event-day race and input fixes.
+
 ### Added
 
 - Offline single-iPad build (`build:offline`): the whole app runs in the browser, works without a network after the first visit, with Backup/Restore.
