@@ -284,6 +284,24 @@ async function refillTests() {
     await api(`/sessions/${session.id}/end`, "PATCH");
   }
 
+  // B2. 9 players, 1 court — the deck empties with 5 waiting (the four who
+  // finished + one more): one lineup is planned so the court never sits idle
+  session = await mkSession(9, 1, "RefillB2");
+  try {
+    const w = (await snap()).queue.map((e) => e.id);
+    const { courts } = await api(`/sessions/${session.id}/courts`);
+    await startMatch(session.id, courts[0].id, w.slice(0, 4));
+    await slate(session.id, w.slice(4, 8));
+    let st = await snap();
+    await end(st.activeMatches[0].id);
+    st = await snap();
+    assert.equal(st.slatedMatches.length, 1, "empty deck + 5 waiting → one lineup planned");
+    assert.equal(await waitingCount(), 1);
+    assert.ok(ids4(st.slatedMatches[0]).includes(w[8]), "…and the player who was already waiting is in it");
+  } finally {
+    await api(`/sessions/${session.id}/end`, "PATCH");
+  }
+
   // C. ▶ Start now does not refill — the deck is left as the QM arranged it
   session = await mkSession(12, 1, "RefillC");
   try {

@@ -371,7 +371,7 @@ async function run() {
     const dataLine = chunk.split("\n").find((l) => l.startsWith("data: "));
     const state = JSON.parse(dataLine.slice(6));
 
-    assert.equal(state.slatedMatches.length, 0, "only the 4 who just finished are waiting — no refill");
+    assert.equal(state.slatedMatches.length, 1, "deck empty + 5 waiting (4 finished + the sub) → one lineup planned");
     const promoted = state.activeMatches.find((m) => m.id === nextSlate.id);
     assert.ok(promoted, "Expected slated match to be promoted to activeMatches");
     assert.equal(promoted.state, "active", "Expected promoted match state === active");
