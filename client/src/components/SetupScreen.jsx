@@ -16,6 +16,7 @@ import {
   startSession,
   updatePlayer,
 } from "../api.js";
+import ImportPlayers from "./ImportPlayers.jsx";
 import PlayerSearchAdd, { SkillChip } from "./PlayerSearchAdd.jsx";
 
 const MAX_COURTS = 16;
@@ -720,12 +721,19 @@ export default function SetupScreen({ draft }) {
                   <Button
                     variant="outline"
                     size="xs"
-                    className="mr-auto rounded-full"
+                    className="rounded-full"
                     data-testid="select-last-session"
                     onClick={selectLastSession}
                   >
                     Last session's players
                   </Button>
+                  <ImportPlayers
+                    players={players}
+                    onImported={async (ids) => {
+                      await loadPlayers();
+                      setPicked((p) => [...p, ...ids.filter((id) => !p.includes(id))]);
+                    }}
+                  />
                   <select
                     aria-label="Filter tier"
                     className="skill-info h-8 rounded-md border border-border bg-card px-2 text-xs text-foreground"

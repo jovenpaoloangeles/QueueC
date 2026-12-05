@@ -10,6 +10,8 @@ unchanged and remains the choice for multi-device events.
 - One iPad, no network after the first visit, no second device.
 - No second queue master, no viewers, no shared screen.
 - Data lives only on that iPad (browser storage). **Back up after each event** (setup screen, "Back up data").
+- To load the roster, put a `.txt` (one name per line, optionally `Name, skill`) or `.json` file in the iPad's
+  Files app and use **Import…** on the setup screen.
 - Safari can evict site data of a site that is not installed: add it to the Home Screen (the app also asks the
   browser for persistent storage).
 

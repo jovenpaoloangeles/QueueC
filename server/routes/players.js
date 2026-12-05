@@ -59,6 +59,44 @@ router.post("/", async (c) => {
   return c.json({ player }, 201);
 });
 
+// Bulk import from a roster file: new names are created, names already in the
+// pool (case/accent-insensitive) are returned as existing, so the client can
+// select both. One transaction, one broadcast.
+router.post("/import", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const rows = body.players;
+  if (!Array.isArray(rows) || rows.length === 0)
+    return c.json({ error: "players must be a non-empty list" }, 400);
+  if (rows.length > 500) return c.json({ error: "At most 500 players per import" }, 400);
+  for (const r of rows) {
+    if (typeof r?.name !== "string" || !r.name.trim())
+      return c.json({ error: "Every player needs a name" }, 400);
+    if (r.skill_level != null && !SKILL_LEVELS.includes(normalizeSkill(r.skill_level))) {
+      return c.json({ error: `skill_level must be one of: ${SKILL_LEVELS.join(", ")}` }, 400);
+    }
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const insert = db.prepare("INSERT INTO players (name, skill_level, created_at) VALUES (?, ?, ?)");
+  const byId = db.prepare("SELECT * FROM players WHERE id = ?");
+  const added = [];
+  const existing = [];
+  db.transaction(() => {
+    for (const r of rows) {
+      const name = r.name.trim();
+      const found = findByName(name);
+      if (found) {
+        if (!existing.some((p) => p.id === found.id) && !added.some((p) => p.id === found.id))
+          existing.push(found);
+        continue;
+      }
+      const { lastInsertRowid } = insert.run(name, normalizeSkill(r.skill_level ?? "intermediate"), now);
+      added.push(byId.get(lastInsertRowid));
+    }
+  })();
+  if (added.length) broadcast();
+  return c.json({ added, existing }, 201);
+});
+
 router.patch("/:id", async (c) => {
   const id = c.req.param("id");
   const player = db.prepare("SELECT * FROM players WHERE id = ?").get(id);
