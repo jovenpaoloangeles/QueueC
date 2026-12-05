@@ -56,6 +56,38 @@ Dependency and dispatch notes:
 - **008 (fresh executor, second dispatch — the first died on a usage limit before changing anything)**: branch `worktree-agent-a97fb6cf04c7cd563`, seven commits on top of `81f2bd2`. Scope clean (12 files), all criteria re-run by the advisor on `013a49c`; full e2e suite **281 passed / 0 failed**. Accepted deviation: `slate.test.js` step 10 clears the deck the refill left behind before its reorder checks (setup only, no assertion edited). Verdict **DONE**.
 - **Merge state**: `worktree-agent-a97fb6cf04c7cd563` at `013a49c` contains all four plans — 20 commits, linear on top of master's `249a874`, so master can fast-forward to it. Nothing is merged or pushed; that is the maintainer's call.
 
+## Post-v1.8.2 audit — plans 010–014 (2026-12-02, commit `ab686f2`)
+
+Standard-depth audit after the v1.8.x releases (away arrivals, live court editing, Hide skill, worst-case hardening), plus a repo-wide over-engineering pass. All findings vetted against the code by the advisor.
+
+| Plan | Title                                                                                                                                    | Priority | Effort | Depends on | Status                                                                                                                                                                                     |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 010  | Event-day client races (Edit courts stale save, Extend double tap, `e` shortcut names, All-here partial failure, stale selection)        | P1       | S      | —          | DONE — branch `advisor/010-event-day-client-races` (`0697baf`, 5 commits on ab686f2); not merged                                                                                           |
+| 011  | Pause/end time math (no resume after end, every court shifts, mid-pause sub credit, late-arrival median incl. staged)                    | P1       | S      | —          | DONE — branch `advisor/011-pause-end-fairness` (`6aae3c8`, 4 commits); not merged                                                                                                          |
+| 012  | Hide skill leaks (balance verdicts, new-player picker, stale tier filter)                                                                | P2       | S      | —          | DONE — branch `advisor/012-hide-skill-leaks` (`5ab4d8e`, 1 commit); not merged                                                                                                             |
+| 013  | API input sweep (complete lineups, `enabled` 0/1, string names/labels, no away in corrections, attendance arrives away, duration anchor) | P2       | M      | 011        | DONE — branch `advisor/013-api-input-sweep` (`5f21875`, 1 commit on top of 011); plan test 6 split into later/earlier-start cases (plan formula was right, its example wasn't); not merged |
+| 014  | Ponytail cleanup (stale docs, unused shadcn, dead route/exports, `courtOpen()`, drop lucide-react)                                       | P3       | M      | 010–013    | DONE — branch `advisor/014-ponytail-cleanup` (`c10dab7`); contains 010–013 too; cleanup itself −785 lines; full e2e 327 passed / 4 skipped; not merged                                     |
+
+Dependency and dispatch notes:
+
+- **010, 011, 012 are independent** (client-only / server-only / client-only on different files) — safe as parallel worktrees with distinct `PW_BASE_PORT` (e.g. 3500/3600/3700). 010 and 012 both touch client components but different files (`StartMatchConfirmDialog`/`OnDeckStrip`/`PlayerSearchAdd`/`SetupScreen`/`theme.js` vs `CourtsEditDialog`/`CourtCard`/`App`/`QueueGrid`).
+- **013 after 011** (both edit `sessions.js`, `matches.js`, `queue.js`; different regions — sequential avoids cherry-pick conflicts).
+- **Execution record (2026-12-03)**: all five ran as sonnet executors in worktrees, each reviewed by the advisor (diff read, criteria re-run). `advisor/014-ponytail-cleanup` @ `c10dab7` is the integrated branch: 011 → 013 → 010 and 012 cherry-picked (CHANGELOG conflicts merged under one `### Fixed`) → 014's 7 commits — 18 commits linear on `ab686f2`, so master can fast-forward to it. Known nits: 012 also fires the privacy event from `initSkillPrivacy` (no-op at boot); 014's `13312b1` doesn't build alone (`courtOpen.js` landed in the next commit, `d42431e`) — squash if bisectability matters. The "≈ −900 net" criterion was measured against `ab686f2` and so includes 010–013's additions; the cleanup alone is −785.
+- **014 last**: it touches files the others edit; it's behavior-neutral and easiest to rebase.
+- Batch policy: 010 + 012 can be one implementer dispatch (client micro-tasks, per-item commits, one review).
+
+Deferred from this round (verified, not planned):
+- Setup "Start" checks in ~40 picked players as 40 sequential requests, each broadcasting full state (`SetupScreen.jsx:363`) — a bulk check-in endpoint would fix it; profile at an event first.
+- Pre-v1.6 migration branches in `server/db.js:110-299` (~190 lines) — delete only after re-running the migration against the v1.6 production backup.
+- `framer-motion` used for one height collapse in `OnDeckStrip.jsx` — CSS `grid-template-rows` transition could replace it, but `29-layout.spec.js` relies on hide/unmount semantics.
+- `shadcn` package is runtime-imported only for `shadcn/tailwind.css` (CLI with ~31 deps); vendoring the few used variants would drop it.
+- Rest-time across pause (`rest_started_at` not shifted on resume) — still open from the 2026-11-16 list; would pair naturally with plan 011 if the maintainer wants it.
+
+Considered and rejected this round:
+- `cn`, `class-variance-authority`, `concurrently` — all in real use.
+- `tests/sim/*` scripts — all referenced from package scripts or docs.
+- "Disabling/deleting a court strands On Deck lineups" — not possible: slated matches have `court_number` NULL; deleting a court with any match is refused.
+
 ## Findings considered and rejected
 
 So nobody re-audits these:
@@ -81,3 +113,11 @@ So nobody re-audits these:
 ## Direction options (not planned — maintainer's call)
 
 SQLite backups via `VACUUM INTO` + retention (highest value; all learned ratings/history are one file) · v2.0 editable courts (server CRUD exists in `courts.js`; slate-reflow design is the real work) · read-only display route + PWA (nearly free on the SSE model) · SSE exponential backoff (resync already inherent). Detail and evidence in the audit session log; say the word and any of these becomes a design/spike plan.
+
+## Offline iPad build — plan 015 (2026-12-03, commit `c10dab7`)
+
+| #   | Plan                                                                                                                                                                                                                                                                                              | Priority | Effort | Depends on                                    | Status                                                                                                                                                                                                                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 015 | Second build that runs the whole app in the browser on one iPad (sql.js shim for `bun:sqlite`, in-page Hono via a fetch/EventSource shim, IndexedDB persistence, service worker + manifest, Backup/Restore; hosted on GitHub Pages via a tag/manual workflow). The Bun server build is unchanged. | P2       | L      | 010–014 (base `advisor/014-ponytail-cleanup`) | DONE — branch `advisor/015-offline-ipad-build` (`3fdf782`, 8 commits on `c10dab7`, so it contains 010–014 too); offline e2e 6/6, main e2e 331 passed; one review round (restore now rejects non-QueueC files); not merged, Pages not deployed |
+- Design choice: **sql.js** (synchronous, like `bun:sqlite`) over wa-sqlite/OPFS (async → every one of ~146 `db.prepare` call sites would need `await`). Whole-DB export to IndexedDB after each write; fine at QueueC's data size (< 1 MB).
+- Not covered by automation: real iPad Safari (touch drag, Home Screen install, storage eviction) — manual checklist in `docs/offline.md`.
