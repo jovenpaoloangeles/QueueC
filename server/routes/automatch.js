@@ -39,7 +39,12 @@ function waitingOf(id) {
 // Pure planner: same rules for dry-run and the real run (no writes).
 // One ε-lexicographic batch over courts + slate slots (§5): quartets are
 // picked jointly, not greedily court-by-court.
-function computePlanFor(id, s, now, { slateOnly, locked = [], excluded = [], bans = [] }) {
+function computePlanFor(
+  id,
+  s,
+  now,
+  { slateOnly, locked = [], excluded = [], bans = [], slateMax = SLATE_CAP },
+) {
   // v1.7: learned ratings (μ + tonight's form) replace static tiers in the matcher
   const ratings = loadRatings(db, Number(id));
   const skip = new Set(excluded);
@@ -63,7 +68,7 @@ function computePlanFor(id, s, now, { slateOnly, locked = [], excluded = [], ban
       "SELECT COUNT(*) AS n FROM matches WHERE session_id = ? AND state = 'slated' AND ended_at IS NULL",
     )
     .get(id).n;
-  const courtCount = courts.length + Math.max(0, SLATE_CAP - existing);
+  const courtCount = courts.length + Math.max(0, Math.min(SLATE_CAP - existing, slateMax));
 
   const matches = [];
   const slate = [];
@@ -145,7 +150,7 @@ function insertSlates(id, slate, now) {
 
 /** Top the deck back up to SLATE_CAP after a lineup left it through an
  *  auto-promotion. Call inside the promotion's transaction, before broadcast.
- *  Fewer than 4 waiting players (or a full deck) → nothing to add.
+ *  Fewer than 8 waiting players (or a full deck) → nothing to add; 4 always stay waiting.
  *  ✕ Cancel and ▶ Start now deliberately do not call this: a lineup the queue
  *  master removed or sent out by hand must not be re-planned behind their back.
  *  ponytail: always on — add a per-session setting if a queue master who
@@ -153,7 +158,13 @@ function insertSlates(id, slate, now) {
 export function refillDeck(sessionId, now = Math.floor(Date.now() / 1000)) {
   const s = db.prepare("SELECT * FROM sessions WHERE id = ?").get(sessionId);
   if (!s || s.ended_at != null) return [];
-  const plan = computePlanFor(sessionId, s, now, { slateOnly: true });
+  // Always leave a quartet waiting: if the refill stages everyone, the next
+  // lineup can only be the 4 who walk off court, so the same quartet replays
+  // over and over (a 20-player / 2-court night with a full deck did exactly
+  // that). Keeping 4 back means every refill picks from at least 8.
+  const slateMax = Math.floor(waitingOf(sessionId).length / 4) - 1;
+  if (slateMax < 1) return [];
+  const plan = computePlanFor(sessionId, s, now, { slateOnly: true, slateMax });
   return insertSlates(sessionId, plan.slate, now);
 }
 class NoPlan extends Error {}

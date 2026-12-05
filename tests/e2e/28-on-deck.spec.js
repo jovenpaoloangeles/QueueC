@@ -198,15 +198,16 @@ test("28.6 ending the live match promotes slate #1 and the deck refills behind i
   const [first, second] = (await liveState(page)).slatedMatches.map((m) => m.id);
   await endMatch(page, "Court 1");
   // 16 players: 4 on court, 8 on deck, 4 waiting → after the promotion 8 are
-  // waiting (the four who just played + the four who were waiting) → 2 refills
-  await expect.poll(async () => (await liveState(page)).slatedMatches.map((m) => m.id)).toHaveLength(3);
+  // waiting (the four who just played + the four who were waiting) → 1 refill,
+  // 4 stay waiting so the next refill still has a choice
+  await expect.poll(async () => (await liveState(page)).slatedMatches.map((m) => m.id)).toHaveLength(2);
   const st = await liveState(page);
   expect(st.activeMatches.map((m) => m.id)).toContain(first);
   expect(st.slatedMatches[0].id).toBe(second); // the old #2 is up next; refills go behind it
   await expect(panel(page)).toBeVisible();
   await expect(page.getByTestId("on-deck-pos-1")).toBeVisible();
-  await expect(page.getByTestId("on-deck-pos-3")).toBeVisible();
-  await expect(page.getByTestId("on-deck-count")).toHaveText("3");
+  await expect(page.getByTestId("on-deck-pos-2")).toBeVisible();
+  await expect(page.getByTestId("on-deck-count")).toHaveText("2");
   await expect(page.getByTestId(`slate-row-${second}`)).toBeVisible();
 });
 
