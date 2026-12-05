@@ -5,7 +5,7 @@
 //
 // Scenario: 20 players (skill mix of a typical night), LATE of them arrive at a
 // random time in the first ARRIVE_BY minutes; Court 1 is rented 3 h, Court 2
-// the first 2 h. Games last 12–18 min. The queue master taps Smart Match
+// the first 2 h. Games to POINTS (31 or 21) last ≈ 13.8 / 9.6 min. The queue master taps Smart Match
 // whenever a court sits free with ≥ 4 players waiting; otherwise the deck's
 // auto-promotion/refill runs the night. Prints one JSON line.
 import { mkdtempSync } from "node:fs";
@@ -30,6 +30,14 @@ const rnd = () => {
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+// game length (min) by points to win — same model as wellness-event.mjs
+const POINTS = Number(process.env.POINTS ?? 31);
+const F = POINTS === 21 ? { mu: 9.6, sd: 1.5, lo: 6, hi: 14.5 } : { mu: 13.8, sd: 2.1, lo: 8.5, hi: 20.5 };
+const gameMinutes = () => {
+  const z = Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  return Math.min(F.hi, Math.max(F.lo, F.mu + F.sd * z));
 };
 
 // simulated clock — every Date.now() in the server code reads it
@@ -63,6 +71,7 @@ for (const [n, { sk }] of order.entries()) {
 
 const { session } = await api("/sessions", "POST", {
   name: "sim",
+  points_to_win: POINTS,
   scheduled_start: T0,
   scheduled_end: T0 + 3 * 3600,
   courts: [
@@ -106,7 +115,7 @@ const queueMaster = async () => {
       for (const m of db.prepare("SELECT id FROM matches WHERE session_id = ? AND state = 'slated'").all(sid))
         await api(`/matches/${m.id}/slate`, "DELETE");
   }
-  for (const m of live()) if (!endAt.has(m.id)) endAt.set(m.id, clock + Math.round((12 + rnd() * 6) * 60));
+  for (const m of live()) if (!endAt.has(m.id)) endAt.set(m.id, clock + Math.round(gameMinutes() * 60));
 };
 
 await queueMaster();
