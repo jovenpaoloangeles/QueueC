@@ -6,6 +6,23 @@ the version that matters for self-hosters).
 
 ## [Unreleased]
 
+## [1.10.0] — 2026-12-09
+
+### Added
+
+- Tap players in the queue and a bar pins to the bottom of the screen: **Add to On Deck** sends the 4 you tapped as a lineup (1st + 2nd vs 3rd + 4th) with Undo, and **Clear** unselects. No dragging and no scrolling to the On Deck panel.
+
+### Changed
+
+- The live screen now runs Courts → Queue → On Deck. The queue sits between the two places you drag players to, so building a lineup On Deck takes less scrolling.
+- Smart Match is greyed out while the session is paused (hover says to resume first). It used to accept the tap and then show an error.
+
+### Fixed
+
+- Players no longer vanish from the queue. If Smart Match had pre-filled a court and that court was then taken (an On Deck lineup started on it, another tablet started a game, the court was switched off or its rental ended), those 4 players were hidden until the court was free again. They now return to the queue. Players placed in the On Deck lineup builder also show in the queue again when On Deck is collapsed or the builder is closed. The builder keeps its lineup for when you reopen it.
+- Wait times no longer count the minutes spent on the setup screen: everyone's wait clock starts when you press Start, so early check-ins don't jump ahead of players who arrive after the start.
+- A mid-game substitute's wait time keeps the part of the game they sat out. They were credited the whole game, so their wait showed too low and Smart Match called them later than it should.
+
 ## [1.9.2] — 2026-12-05
 
 ### Fixed
