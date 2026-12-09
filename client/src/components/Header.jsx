@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { pauseSession, resumeSession } from "@/api";
 import { Button } from "@/components/ui/button";
 import { toggleSkillPrivacy, toggleTheme } from "@/lib/theme";
-import { cn, courtOpen, fmtClock, fmtDur, netWait } from "@/lib/utils";
+import { cn, courtOpen, fmtClock, fmtDur, netWait, sessionPhase } from "@/lib/utils";
 import EndSessionConfirmDialog from "./EndSessionConfirmDialog.jsx";
 import { useToast } from "./Toast.jsx";
 
@@ -38,17 +38,20 @@ export default function Header({
     document.documentElement.classList.contains("hide-skill"),
   );
   const toast = useToast();
-  const paused = session?.paused_at != null;
+  const phase = sessionPhase(session); // draft · live · paused · ended (states.js)
+  const paused = phase === "paused";
+  const started = phase != null && phase !== "draft";
+  const running = phase === "live" || paused;
 
   useEffect(() => {
-    if (!session || session.started_at == null) return;
+    if (!started) return;
     // paused: the pill pins to the pause moment (server also freezes serverTime there)
     const base = (session.paused_at ?? Math.floor(Date.now() / 1000)) - session.started_at;
     setElapsed(base);
     if (paused) return;
     const id = setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => clearInterval(id);
-  }, [session?.id, session?.started_at, session, paused]);
+  }, [started, session, paused]);
 
   const togglePause = () =>
     (paused ? resumeSession(session.id) : pauseSession(session.id)).catch(() =>
@@ -66,7 +69,7 @@ export default function Header({
   const opens = courts.filter((c) => c.enabled).map((c) => c.active_from ?? session?.started_at);
   const closes = courts.filter((c) => c.enabled && c.expires_at != null).map((c) => c.expires_at);
   const timeRange = [
-    session?.started_at != null && opens.length ? Math.min(...opens) : session?.scheduled_start,
+    started && opens.length ? Math.min(...opens) : session?.scheduled_start,
     closes.length ? Math.max(...closes) : session?.scheduled_end,
   ];
   const stats = sseData?.stats;
@@ -166,7 +169,7 @@ export default function Header({
 
       {/* quick actions + session controls */}
       <div className="ml-auto flex flex-wrap items-center gap-2">
-        {session && session.started_at != null && (
+        {started && (
           <span
             data-testid="session-timer"
             title="Session elapsed"
@@ -179,15 +182,19 @@ export default function Header({
             {fmtDur(elapsed)}
           </span>
         )}
-        {session && session.started_at == null && (
+        {phase === "draft" && (
           <span className="text-[12.5px] uppercase tracking-wider text-muted-foreground">Not started</span>
         )}
         <Button
           size="sm"
           variant="secondary"
           data-testid="btn-smart-match"
-          title="Fill the free courts' lineups for review and line up the next matches on On Deck"
-          disabled={!session || session.started_at == null}
+          title={
+            paused
+              ? "Resume the session to match players"
+              : "Fill the free courts' lineups for review and line up the next matches on On Deck"
+          }
+          disabled={phase !== "live"}
           className="rounded-full"
           onClick={() => onSmartMatch?.()}
         >
@@ -242,7 +249,7 @@ export default function Header({
         >
           ☾
         </Button>
-        {session && session.started_at != null && (
+        {started && (
           <Button asChild size="sm" variant="ghost" className="rounded-full">
             <a
               data-testid="nav-payments"
@@ -258,7 +265,7 @@ export default function Header({
             History
           </a>
         </Button>
-        {session && session.started_at != null && !session.ended_at && (
+        {running && (
           <Button
             size="sm"
             variant="ghost"
@@ -269,7 +276,7 @@ export default function Header({
             ?
           </Button>
         )}
-        {session && session.started_at != null && !session.ended_at && (
+        {running && (
           <Button
             size="sm"
             variant="ghost"

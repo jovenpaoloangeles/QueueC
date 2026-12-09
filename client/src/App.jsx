@@ -26,7 +26,7 @@ import { useSSE } from "./hooks/useSSE.js";
 import { useTimers } from "./hooks/useTimers.js";
 import { EMPTY_DRAFT } from "./lib/dnd.js";
 import { nextFreeCourt, waitEtas } from "./lib/eta.js";
-import { fmtDur, freeCourts, idleNudgeSec, lastCallMins, nudgeKind } from "./lib/utils.js";
+import { fmtDur, freeCourts, idleNudgeSec, lastCallMins, nudgeKind, sessionPhase } from "./lib/utils.js";
 
 function LiveView() {
   const [sseData, setSseData] = useState({
@@ -273,7 +273,7 @@ function LiveView() {
     } catch {} // corrupted blob = no restore
   }, [session?.id, session]);
   useEffect(() => {
-    if (!session || session.ended_at != null) return;
+    if (!session || sessionPhase(session) === "ended") return;
     sessionStorage.setItem(`queuec.drafts.${session.id}`, JSON.stringify({ drafts, selection }));
   }, [session?.id, session?.ended_at, drafts, selection, session]);
   // session ended or gone (SSE sends null after an end) → nothing left to
@@ -289,7 +289,7 @@ function LiveView() {
       return;
     }
     hadSessionRef.current = true;
-    if (session.ended_at != null) {
+    if (sessionPhase(session) === "ended") {
       for (const k of Object.keys(sessionStorage)) {
         if (k.startsWith("queuec.drafts.")) sessionStorage.removeItem(k);
       }
@@ -457,7 +457,7 @@ function LiveView() {
   const freeSinceRef = useRef(null);
   const nowRender = Math.floor(Date.now() / 1000);
   const nudge =
-    session?.paused_at == null
+    sessionPhase(session) !== "paused"
       ? nudgeKind(
           sseData.courts,
           sseData.activeMatches,
@@ -609,10 +609,10 @@ function LiveView() {
       {/* serverTime is null until the first SSE frame: without this gate a
           remount (e.g. ← Back from History) flashed the setup screen over a
           live session for a frame */}
-      {sseData.serverTime != null && (!session || session.started_at == null) && (
+      {sseData.serverTime != null && (!session || sessionPhase(session) === "draft") && (
         <SetupScreen draft={session} />
       )}
-      {session && session.started_at != null && (
+      {session && sessionPhase(session) !== "draft" && (
         <div className="flex flex-1 flex-col lg:flex-row lg:items-start">
           {/* one scrolling column: Courts → On Deck → Queue at natural height */}
           <main className="flex min-w-0 flex-1 flex-col gap-4 p-4">

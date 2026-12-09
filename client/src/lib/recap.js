@@ -2,8 +2,10 @@
 // the GET /sessions/:id/detail payload.
 // ponytail: text only — a generated PNG/photo card can come later if the
 // group chat wants images.
+import { matchPhase } from "./utils.js";
+
 export function buildRecap({ session, leaderboard, games, attendance, shuttles, highlights }) {
-  const played = games.filter((g) => g.state === "active" && g.ended_at != null).length;
+  const played = games.filter((g) => matchPhase(g) === "ended").length;
   const players = new Set(attendance.map((a) => a.player_id)).size;
   const lines = [`🏸 ${session.name}`, `${players} players · ${played} games · ${shuttles.total} shuttles`];
   const top = leaderboard[0];
