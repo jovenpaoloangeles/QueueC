@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { drag, moveBefore } from "@/lib/dnd";
 import { cn } from "@/lib/utils";
-import { checkinPlayer, getPlayers, removeEntry, setEntryStatus } from "../api.js";
+import { cancelSlate, checkinPlayer, getPlayers, removeEntry, setEntryStatus, slateMatch } from "../api.js";
 import PlayerCard from "./PlayerCard.jsx";
 import PlayerSearchAdd from "./PlayerSearchAdd.jsx";
 import { useToast } from "./Toast.jsx";
@@ -39,6 +39,7 @@ export default function QueueGrid({
   onPlayersChanged,
   checkinOpen,
   onCheckinOpenChange,
+  onSlated,
 }) {
   const [allPlayers, setAllPlayers] = useState([]);
   const [playersLoading, setPlayersLoading] = useState(true);
@@ -53,6 +54,37 @@ export default function QueueGrid({
   const [removing, setRemoving] = useState(false);
   const [arriving, setArriving] = useState(false);
   const toast = useToast();
+  const [slating, setSlating] = useState(false);
+
+  // tap 4 players, then one button: the lineup goes On Deck in tap order
+  // (1st + 2nd vs 3rd + 4th) — no dragging across a long queue
+  async function addSelectionToDeck() {
+    if (slating || selection.length !== 4) return;
+    setSlating(true);
+    try {
+      const [a, b, c, d] = selection;
+      const { slate } = await slateMatch({
+        session_id: session.id,
+        team1_p1: a,
+        team1_p2: b,
+        team2_p1: c,
+        team2_p2: d,
+      });
+      onSelectionChange([]);
+      onSlated?.();
+      toast("Added to On Deck", "success", {
+        undo: () =>
+          cancelSlate(slate.id).then(
+            () => true,
+            () => false,
+          ),
+      });
+    } catch (err) {
+      toast(err?.data?.error ?? "Could not add to On Deck", "error"); // selection kept to retry
+    } finally {
+      setSlating(false);
+    }
+  }
 
   // "Not here yet" → arrived: a fresh check-in, so their wait starts now.
   // Undo puts a single mis-tap back on the not-here list.
@@ -255,7 +287,7 @@ export default function QueueGrid({
         <h2 className="min-w-0 text-[15px] font-bold tracking-tight text-foreground">
           Queue · <span className="font-mono tabular-nums">{waiting.length}</span> Waiting
           {pickedCount > 0 && (
-            <span className="ml-2 text-xs font-semibold text-primary">
+            <span data-testid="selection-count" className="ml-2 text-xs font-semibold text-primary">
               {pickedCount} selected → {pickedCount === 2 ? "Singles" : pickedCount === 4 ? "Doubles" : "..."}
             </span>
           )}
@@ -455,6 +487,38 @@ export default function QueueGrid({
 
       {/* Remove-confirm gate: destructive, so the button only arms the dialog.
           Esc/backdrop = keep. One dialog grid-wide. */}
+      {selection.length > 0 && (
+        /* pinned to the bottom of the screen while picking, wherever the queue is scrolled */
+        <div
+          data-testid="selection-bar"
+          className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 self-center rounded-full border border-border bg-card/95 px-3 py-1.5 shadow-lift backdrop-blur"
+        >
+          <span className="px-1 text-xs font-semibold text-foreground">
+            {selection.length} selected
+            {selection.length !== 4 && (
+              <span className="font-normal text-muted-foreground"> · pick 4 for On Deck</span>
+            )}
+          </span>
+          <Button
+            size="sm"
+            className="rounded-full"
+            data-testid="selection-to-deck"
+            disabled={selection.length !== 4 || slating}
+            onClick={addSelectionToDeck}
+          >
+            Add to On Deck
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="rounded-full"
+            data-testid="selection-clear"
+            onClick={() => onSelectionChange([])}
+          >
+            Clear
+          </Button>
+        </div>
+      )}
       <Dialog
         open={pendingRemove != null}
         onOpenChange={(open) => {
