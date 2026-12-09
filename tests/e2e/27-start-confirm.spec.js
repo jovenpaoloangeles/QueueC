@@ -27,7 +27,7 @@ test("27.1 Start Match opens a dialog; Cancel keeps court idle + selection; Conf
   await page.getByTestId("start-confirm-cancel").click();
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.getByTestId("court-winner-1")).toHaveCount(0);
-  await expect(page.getByText("4 selected")).toBeVisible(); // selection intact
+  await expect(page.getByTestId("selection-count")).toContainText("4 selected"); // selection intact
   expect((await liveState(page)).activeMatches).toHaveLength(0);
 
   await page.getByRole("button", { name: "Start Match" }).first().click();

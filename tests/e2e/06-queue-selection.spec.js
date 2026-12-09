@@ -36,7 +36,7 @@ test("6.5 click selected player deselects", async ({ page }) => {
   await page.locator("[data-entry-id]").nth(0).click();
   await page.locator("[data-entry-id]").nth(1).click();
   await page.locator("[data-entry-id]").nth(0).click();
-  await expect(page.locator("text=1 selected")).toBeVisible();
+  await expect(page.getByTestId("selection-count")).toContainText("1 selected");
 });
 
 test("6.7 badges show correct sequential numbers", async ({ page }) => {

@@ -614,7 +614,9 @@ function LiveView() {
       )}
       {session && sessionPhase(session) !== "draft" && (
         <div className="flex flex-1 flex-col lg:flex-row lg:items-start">
-          {/* one scrolling column: Courts → On Deck → Queue at natural height */}
+          {/* one scrolling column: Courts → Queue → On Deck at natural height —
+              the queue sits between its two drop targets (courts above,
+              On Deck below) so dragging a player needs less scrolling */}
           <main className="flex min-w-0 flex-1 flex-col gap-4 p-4">
             <CourtsRow
               session={session}
@@ -632,20 +634,6 @@ function LiveView() {
               onClearSlot={clearSlot}
               onClearDraft={clearDraft}
               serverTime={sseData.serverTime ?? Math.floor(Date.now() / 1000)}
-            />
-            <OnDeckStrip
-              key={session.id}
-              slatedMatches={slatedMatches}
-              queue={queue}
-              draftedIds={draftedIds}
-              onEditDraftChange={setSlateDraftIds}
-              onBuilderDraftChange={setBuilderDraftIds}
-              onSmartFill={handleSmartFill}
-              sessionId={session.id}
-              courts={courts}
-              activeMatches={activeMatches}
-              open={deckOpen}
-              onToggleOpen={() => setDeckOpen((o) => !o)}
             />
             <QueueGrid
               session={session}
@@ -671,6 +659,21 @@ function LiveView() {
       )}
       {endTarget && (
         <EndMatchModal
+              onSlated={() => setDeckOpen(true)}
+            />
+            <OnDeckStrip
+              key={session.id}
+              slatedMatches={slatedMatches}
+              queue={queue}
+              draftedIds={draftedIds}
+              onEditDraftChange={setSlateDraftIds}
+              onBuilderDraftChange={setBuilderDraftIds}
+              onSmartFill={handleSmartFill}
+              sessionId={session.id}
+              courts={courts}
+              activeMatches={activeMatches}
+              open={deckOpen}
+              onToggleOpen={() => setDeckOpen((o) => !o)}
           match={endTarget.match}
           courtLabel={endTarget.courtLabel}
           teamNames={endTarget.teamNames}

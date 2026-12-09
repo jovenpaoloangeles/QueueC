@@ -48,7 +48,7 @@ test("9.11 bench selected player removes from selection", async ({ page }) => {
     .locator("[data-entry-id]")
     .nth(0)
     .click({ modifiers: ["Shift"] });
-  await expect(page.locator("text=1 selected")).toBeVisible();
+  await expect(page.getByTestId("selection-count")).toContainText("1 selected");
 });
 
 test("9.12 Rest tab shows count zero when nobody is resting", async ({ page }) => {
