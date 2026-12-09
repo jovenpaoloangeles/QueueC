@@ -1,5 +1,16 @@
 export { cn } from "cn";
 
+// state machines (session/match/entry/court) are shared with the server
+import {
+  courtOpen,
+  courtPhase,
+  LAST_CALL_SECS,
+  matchPhase,
+  sessionPhase,
+} from "../../../server/logic/states.js";
+
+export { courtOpen, courtPhase, LAST_CALL_SECS, matchPhase, sessionPhase };
+
 /** Net queue wait in seconds: time since check-in minus time already spent
  *  playing (the server adds total_seconds_played on match end). Rest does not
  *  pause the clock (reversed in R7) — it resets only via played-time accounting. */
@@ -117,13 +128,6 @@ export function balanceHint(m) {
   return { label: "Lopsided", tone: "text-destructive" };
 }
 
-/** Enabled and inside its open/close window at `now` (epoch s). */
-export const courtOpen = (c, now) =>
-  !!c?.enabled &&
-  (c.active_from == null || now >= c.active_from) &&
-  (c.expires_at == null || now < c.expires_at) &&
-  (c.active_until == null || now < c.active_until);
-
 /** A court with no live match and an open rental window right now. */
 export function freeCourts(courts, activeMatches, now) {
   const busy = new Set((activeMatches ?? []).map((m) => m.court_number).filter((v) => v != null));
@@ -147,12 +151,8 @@ export function nudgeKind(courts, activeMatches, slateCount, waitingCount, now) 
   return null;
 }
 
-/** v1.6 last call: minutes of rental left when a court is inside its final
- *  20 minutes (too short for a 31-point game), else null.
- *  ponytail: fixed 20 min, make it a session setting if clubs play to 21. */
-export const LAST_CALL_SECS = 20 * 60;
+/** v1.6 last call: minutes of rental left in a court's final LAST_CALL_SECS, else null. */
 export function lastCallMins(court, now) {
-  if (court?.expires_at == null) return null;
-  const left = court.expires_at - now;
+  const left = (court?.expires_at ?? 0) - now;
   return left > 0 && left < LAST_CALL_SECS ? Math.ceil(left / 60) : null;
 }

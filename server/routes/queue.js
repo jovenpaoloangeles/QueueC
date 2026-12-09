@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import db from "../db.js";
 import { suggestPlayers } from "../logic/smartQueue.js";
+import { MANUAL_ENTRY_STATES, manualEntryRefusal } from "../logic/states.js";
 import { broadcast } from "./sse.js";
 
 const router = new Hono();
@@ -207,28 +208,12 @@ router.patch("/queue/:entryId/status", async (c) => {
   const { status } = await c.req.json().catch(() => ({}));
   const cur = db.prepare("SELECT * FROM queue_entries WHERE id = ?").get(entryId);
   if (!cur) return c.json({ error: "Entry not found" }, 404);
-  // playing/staged are owned by the match and slate routes
-  if (!["waiting", "resting", "left"].includes(status)) {
+  // playing/staged are owned by the match and slate routes (states.js)
+  if (!MANUAL_ENTRY_STATES.includes(status)) {
     return c.json({ error: "status must be waiting, resting or left" }, 400);
   }
-  if (cur.status === "away") {
-    return c.json({ error: "Not here yet — check them in when they arrive" }, 409);
-  }
-  if (status === "left" && (cur.status === "playing" || cur.status === "staged")) {
-    return c.json({ error: "Player is on court or on deck" }, 409);
-  }
-  if (status === "resting" && cur.status === "playing") {
-    return c.json({ error: "Cannot rest a player who is on court" }, 409);
-  }
-  if (status === "resting" && cur.status === "staged") {
-    return c.json({ error: "Cannot rest a player drafted into a slated match" }, 409);
-  }
-  if (cur.status === "playing" && status === "waiting") {
-    return c.json({ error: "Player must finish the match first" }, 409);
-  }
-  if (cur.status === "staged" && status === "waiting") {
-    return c.json({ error: "Player is drafted into a slated match — cancel or edit the slate first" }, 409);
-  }
+  const refusal = manualEntryRefusal(cur.status, status);
+  if (refusal) return c.json({ error: refusal }, 409);
   const now = Math.floor(Date.now() / 1000);
   // Rest does not pause the UI wait clock (R7). v1.7 records rest spans so
   // the matcher can stop crediting long rests as waiting.

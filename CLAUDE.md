@@ -24,3 +24,7 @@ Run spec compliance and code quality as ONE reviewer dispatch (both verdicts, on
 - Reviewer: no test execution by default — verdict from the diff + the implementer's reported output; one named spec only on contradiction.
 - ONE full suite per round, on the final commit, backgrounded.
 - Server-state assertions get an API-level regression test (`bun run test:server`, sub-second), not a browser spec. The browser asserts only the UI re-render.
+
+## State machines
+
+Every lifecycle lives in `server/logic/states.js`, shared by server, client and the offline build: queue entry status, session (draft · live · paused · ended), match (slated · live · ended) and court (off · not_open · open · last_call · closed). Branch on `sessionPhase()`, `matchPhase()` and `courtPhase()`, not on raw timestamps. The entry, match and session tables compile to SQLite triggers (installed on every boot in `db.js`), so a write that skips a transition fails with `illegal … transition`. To add a state or transition, edit the table, then run `bun server/logic/states.test.js`.

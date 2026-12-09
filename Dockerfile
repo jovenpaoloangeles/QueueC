@@ -3,6 +3,8 @@ WORKDIR /app
 COPY client/package.json client/bun.lock ./client/
 RUN cd client && bun install --frozen-lockfile
 COPY client ./client
+# the client imports the shared state machines (server/logic/states.js)
+COPY server/logic/states.js ./server/logic/states.js
 RUN cd client && bun run build
 
 FROM oven/bun:1-alpine

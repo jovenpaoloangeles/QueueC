@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { TRIGGERS } from "./logic/states.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const dbPath = process.env.DB_PATH ?? join(__dirname, "../queuec.db");
@@ -488,6 +489,13 @@ export function resetPlayersToPreset() {
       update.run(normalizeSkill(skill_level), name.trim());
     }
   })();
+}
+
+// state-machine guards (server/logic/states.js), rebuilt each boot so they
+// always match the tables there and survive table-rebuild migrations
+for (const [name, sql] of Object.entries(TRIGGERS)) {
+  db.exec(`DROP TRIGGER IF EXISTS ${name}`);
+  db.exec(sql);
 }
 
 const presetRows = loadPresetRows();

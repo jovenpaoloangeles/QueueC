@@ -1,17 +1,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EMPTY_DRAFT } from "@/lib/dnd";
-import { cn, courtOpen, fmtWall } from "@/lib/utils";
+import { cn, courtOpen, courtPhase, fmtWall } from "@/lib/utils";
 import CourtCard from "./CourtCard.jsx";
 import CourtsEditDialog from "./CourtsEditDialog.jsx";
-
-function isLive(court, serverTime) {
-  // Independent countdown expiry: court removed from the active available pool
-  // once remaining_ms <= 0, UNLESS a match is actively in progress (handled
-  // gracefully in CourtCard via `isExpiring` — the card shows a Last Game badge
-  // and remains visible until the active match ends).
-  return courtOpen(court, serverTime);
-}
 
 export default function CourtsRow({
   session,
@@ -34,20 +26,21 @@ export default function CourtsRow({
   // Expired courts stay on screen (pulsing red + "Extend +1 Hour"); an expired
   // court with a match in progress is the Last Game case — both need the card.
   // A staggered court waiting for its opens_at offset renders as "Opens in Xm".
+  // An expired court stays visible (a live match finishes on it — CourtCard
+  // shows Last Game); off courts and ones past active_until drop out.
+  const expired = (c) => c.expires_at != null && serverTime >= c.expires_at;
   const liveCourts = courts.filter((c) => {
-    if (!c.enabled) return false;
-    if (isLive(c, serverTime)) return true;
-    if (c.active_from != null && serverTime < c.active_from) return true;
-    return c.expires_at != null && serverTime >= c.expires_at;
+    const phase = courtPhase(c, serverTime);
+    return phase !== "off" && (phase !== "closed" || expired(c));
   });
   const canStartSelection = selection?.length === 2 || selection?.length === 4;
 
   // draft sec-h: "Courts" + a running count — 1 live · 1 open · 1 opens 8:00 PM
   const isRunning = (c) => activeMatches.some((m) => m.court_number === c.id);
   const liveN = liveCourts.filter(isRunning).length;
-  const openN = liveCourts.filter((c) => isLive(c, serverTime) && !isRunning(c)).length;
-  const late = liveCourts.filter((c) => c.active_from != null && serverTime < c.active_from);
-  const expiredN = liveCourts.filter((c) => c.expires_at != null && serverTime >= c.expires_at).length;
+  const openN = liveCourts.filter((c) => courtOpen(c, serverTime) && !isRunning(c)).length;
+  const late = liveCourts.filter((c) => courtPhase(c, serverTime) === "not_open");
+  const expiredN = liveCourts.filter(expired).length;
   const sub = [
     liveN && `${liveN} live`,
     openN && `${openN} open`,

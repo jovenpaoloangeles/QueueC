@@ -111,6 +111,10 @@ for (const f of [
   // registered 2026-11-16: plan 004 request-validation guards (one case per rule)
   "server/routes/validation.test.js",
   "server/routes/players-import.test.js",
+  // in-process fake clock + own temp DB: setup time and substitutes on the wait clock
+  "server/routes/wait-clock.test.js",
+  // state tables + the DB triggers built from them (own temp DB)
+  "server/logic/states.test.js",
   // 2026-11-27 event feedback: not-here-yet arrivals + live court edits
   "server/routes/arrivals-courts.test.js",
   // boots its own server on :3994 (kills + reboots it mid-test): races, junk input, crash recovery

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import db from "../db.js";
-import { courtOpen } from "../logic/courtOpen.js";
+import { courtOpen } from "../logic/states.js";
 import { refillDeck } from "./automatch.js";
 import { broadcast } from "./sse.js";
 

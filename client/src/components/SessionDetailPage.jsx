@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import downloadExport from "@/lib/download";
 import { buildRecap, highlightGroups } from "@/lib/recap";
-import { cn, fmtClock } from "@/lib/utils";
+import { cn, fmtClock, matchPhase, sessionPhase } from "@/lib/utils";
 import CorrectMatchDialog from "./CorrectMatchDialog.jsx";
 import HistoryShell from "./HistoryShell.jsx";
 
@@ -177,7 +177,7 @@ export default function SessionDetailPage({ id }) {
       .then((d) => {
         if (cancelled) return;
         setDetail(d);
-        setLive(d.session.ended_at == null);
+        setLive(sessionPhase(d.session) !== "ended");
       })
       .catch((e) => !cancelled && setError(e.message));
     return () => {
@@ -422,7 +422,7 @@ export default function SessionDetailPage({ id }) {
                     {g.rating ?? "—"}
                   </td>
                   <td className="px-2 py-2 text-right">
-                    {g.state === "active" && g.ended_at != null && (
+                    {matchPhase(g) === "ended" && (
                       <span className="inline-flex gap-1">
                         <Button
                           size="sm"

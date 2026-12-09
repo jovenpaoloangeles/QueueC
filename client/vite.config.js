@@ -12,6 +12,7 @@ export default defineConfig({
   },
   server: {
     port: 3003,
+    fs: { allow: [".."] }, // ../server/logic/states.js is shared with the server
     proxy: {
       "/api": "http://localhost:3001",
     },
