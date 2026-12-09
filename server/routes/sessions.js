@@ -123,6 +123,12 @@ router.patch("/:id/start", (c) => {
   if (session.started_at != null) return c.json({ error: "Session already started" }, 400);
   const now = Math.floor(Date.now() / 1000);
   db.prepare("UPDATE sessions SET started_at = ? WHERE id = ?").run(now, id);
+  // time on the setup screen isn't waiting: wait clocks start at Start
+  db.prepare("UPDATE queue_entries SET checked_in_at = ? WHERE session_id = ? AND checked_in_at < ?").run(
+    now,
+    id,
+    now,
+  );
   // Staggered starts: a court with opens_after opens that many minutes after the
   // session start (lazy — availability is just active_from <= now everywhere it's
   // checked). Offsets anchor to the SCHEDULED start while it's still in the
