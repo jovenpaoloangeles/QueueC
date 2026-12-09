@@ -237,15 +237,25 @@ function LiveView() {
 
   // Stale-draft pruning: a draft slot can outlive its entry (started elsewhere,
   // check-in undone, slated into a match). Keep waiting/resting entries — the
-  // QM may still be assembling that lineup. Runs every SSE tick; identity-stable
-  // when nothing needs pruning so it never causes a render loop.
+  // QM may still be assembling that lineup. A court that stops being free
+  // (a match started on it from On Deck or another tablet, switched off,
+  // rental over) no longer shows its slots, so its whole draft is released —
+  // otherwise those players are hidden from the queue with nowhere on screen.
+  // Runs every SSE tick; identity-stable when nothing needs pruning so it
+  // never causes a render loop.
   useEffect(() => {
     const status = new Map(queue.map((e) => [e.id, e.status]));
+    const free = new Set(freeCourts(courts, activeMatches, Math.floor(Date.now() / 1000)).map((c) => c.id));
     setDrafts((prev) => {
       let changed = false;
       const next = {};
       for (const [courtId, slots] of Object.entries(prev)) {
+        const shown = free.has(Number(courtId));
         const pruned = slots.map((id) => {
+          if (id != null && !shown) {
+            changed = true;
+            return null;
+          }
           const st = id != null ? status.get(id) : "waiting";
           if (st !== "waiting" && st !== "resting") {
             changed = true;
@@ -257,7 +267,7 @@ function LiveView() {
       }
       return changed ? next : prev;
     });
-  }, [queue]);
+  }, [queue, courts, activeMatches]);
 
   // Late-game restore: drafts+selection survive a refresh, per session id.
   // Load once per session id; write on every change; gone when the session ends.
@@ -649,16 +659,6 @@ function LiveView() {
               onPlayersChanged={() => setPlayersVersion((v) => v + 1)}
               checkinOpen={checkinOpen}
               onCheckinOpenChange={setCheckinOpen}
-            />
-          </main>
-          {/* fixed stats sidebar: own scroll, never scrolls with the page */}
-          <aside className="shrink-0 border-t border-border bg-card lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:w-72 lg:overflow-y-auto lg:border-l lg:border-t-0">
-            <StatsSidebar stats={stats} session={session} />
-          </aside>
-        </div>
-      )}
-      {endTarget && (
-        <EndMatchModal
               onSlated={() => setDeckOpen(true)}
             />
             <OnDeckStrip
@@ -674,6 +674,16 @@ function LiveView() {
               activeMatches={activeMatches}
               open={deckOpen}
               onToggleOpen={() => setDeckOpen((o) => !o)}
+            />
+          </main>
+          {/* fixed stats sidebar: own scroll, never scrolls with the page */}
+          <aside className="shrink-0 border-t border-border bg-card lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:w-72 lg:overflow-y-auto lg:border-l lg:border-t-0">
+            <StatsSidebar stats={stats} session={session} />
+          </aside>
+        </div>
+      )}
+      {endTarget && (
+        <EndMatchModal
           match={endTarget.match}
           courtLabel={endTarget.courtLabel}
           teamNames={endTarget.teamNames}

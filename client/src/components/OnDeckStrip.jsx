@@ -312,14 +312,17 @@ export default function OnDeckStrip({
   // Cross-zone exclusion: mirror the live edit draft into App so a court
   // draft can't hold the same entry. Fires on edit start and every draft
   // change; empty array on save success, cancel and exit.
+  // Only while the editor/builder is on screen: a collapsed deck or closed
+  // builder keeps its draft, but those players show in the queue again
+  // instead of vanishing (adding later re-checks them server-side).
   useEffect(() => {
-    onEditDraftChange(editingId != null ? editDraft.filter(Boolean) : []);
-  }, [editingId, editDraft, onEditDraftChange]);
+    onEditDraftChange(open && editingId != null ? editDraft.filter(Boolean) : []);
+  }, [open, editingId, editDraft, onEditDraftChange]);
 
   // Builder draft → App (drafted union), and stale pruning (entry no longer waiting)
   useEffect(() => {
-    onBuilderDraftChange(newDraft.filter(Boolean));
-  }, [newDraft, onBuilderDraftChange]);
+    onBuilderDraftChange(open && building ? newDraft.filter(Boolean) : []);
+  }, [open, building, newDraft, onBuilderDraftChange]);
   useEffect(() => {
     const waiting = new Set(queueRows.filter((e) => e?.status === "waiting").map((e) => e.id));
     setNewDraft((prev) => {
