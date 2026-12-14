@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import db from "../db.js";
-import { courtOpen } from "../logic/states.js";
 import { refillDeck } from "./automatch.js";
 import { broadcast } from "./sse.js";
 
@@ -200,30 +199,13 @@ router.patch("/:id/end", async (c) => {
       WHERE id = ?
     `);
     for (const entryId of playerEntryIds) updateEntry.run(now, now, duration, entryId);
-
-    const freed = match.court_number;
-    const court = db.prepare("SELECT * FROM courts WHERE id = ?").get(freed);
-    const usable = courtOpen(court, now);
-    if (usable) {
-      const next = db
-        .prepare(
-          "SELECT * FROM matches WHERE session_id = ? AND state = 'slated' AND ended_at IS NULL ORDER BY slate_seq, id LIMIT 1",
-        )
-        .get(match.session_id);
-      if (next) {
-        db.prepare(
-          "UPDATE matches SET state = 'active', court_number = ?, started_at = ?, slate_seq = NULL, new_shuttles = 1 WHERE id = ?",
-        ).run(freed, now, next.id);
-        const slatedEntryIds = [next.team1_p1, next.team1_p2, next.team2_p1, next.team2_p2].filter(Boolean);
-        const toPlay = db.prepare(
-          "UPDATE queue_entries SET status = 'playing', status_updated_at = ? WHERE id = ?",
-        );
-        for (const eid of slatedEntryIds) toPlay.run(now, eid);
-        // the deck is now one lineup short — plan its replacement in the same
-        // transaction so clients see the promotion and the refill together
-        refillDeck(match.session_id, now);
-      }
-    }
+    // the freed court stays empty: the queue master sends the next lineup on.
+    // A deck in use is topped up now that 4 players are back to choose from;
+    // an empty deck stays empty (lineups are being built by hand).
+    const deckInUse = db
+      .prepare("SELECT 1 FROM matches WHERE session_id = ? AND state = 'slated' AND ended_at IS NULL")
+      .get(match.session_id);
+    if (deckInUse) refillDeck(match.session_id, now);
   })();
 
   const updated = db.prepare("SELECT * FROM matches WHERE id = ?").get(id);

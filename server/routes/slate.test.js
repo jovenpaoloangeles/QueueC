@@ -363,33 +363,44 @@ async function run() {
     assert.equal(endedMatch.used_shuttles, 1, "Expected used_shuttles === 1");
     assert.equal(endedMatch.rating, 4, "Expected rating === 4");
 
-    // Verify auto-promotion via SSE state (or DB state)
-    const sseRes = await fetch(`${BASE}/sse`);
-    const reader = sseRes.body.getReader();
-    const chunk = new TextDecoder().decode((await reader.read()).value);
-    await reader.cancel();
-    const dataLine = chunk.split("\n").find((l) => l.startsWith("data: "));
-    const state = JSON.parse(dataLine.slice(6));
-
-    assert.equal(
-      state.slatedMatches.length,
-      1,
-      "deck empty + 5 waiting (4 finished + the sub) → one lineup planned",
+    // No auto-promotion: the freed court stays empty and the lineup stays On Deck
+    const readSse = async () => {
+      const reader = (await fetch(`${BASE}/sse`)).body.getReader();
+      const chunk = new TextDecoder().decode((await reader.read()).value);
+      await reader.cancel();
+      return JSON.parse(
+        chunk
+          .split("\n")
+          .find((l) => l.startsWith("data: "))
+          .slice(6),
+      );
+    };
+    let state = await readSse();
+    assert.equal(state.activeMatches.length, 0, "the freed court is left empty");
+    assert.deepEqual(
+      state.slatedMatches.map((m) => m.id),
+      [nextSlate.id],
+      "the next lineup waits On Deck for the queue master",
     );
-    const promoted = state.activeMatches.find((m) => m.id === nextSlate.id);
-    assert.ok(promoted, "Expected slated match to be promoted to activeMatches");
-    assert.equal(promoted.state, "active", "Expected promoted match state === active");
-    assert.equal(promoted.court_number, court1.id, "Expected promoted match court_number === court1.id");
-    assert.ok(promoted.started_at > 0, "Expected promoted match started_at > 0");
-    assert.equal(promoted.slate_seq, null, "Expected promoted match slate_seq === null");
 
+    // ▶ Start sends it on (the deck is not refilled by a start)
+    const goRes = await fetch(`${BASE}/matches/${nextSlate.id}/start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ court_id: court1.id }),
+    });
+    assert.equal(goRes.status, 200, "Expected 200 starting the deck lineup by hand");
+    state = await readSse();
+    assert.equal(state.slatedMatches.length, 0, "▶ Start does not re-plan the deck");
+    const promoted = state.activeMatches.find((m) => m.id === nextSlate.id);
+    assert.ok(promoted, "Expected slated match to be live");
+    assert.equal(promoted.court_number, court1.id, "Expected promoted match court_number === court1.id");
+    assert.equal(promoted.slate_seq, null, "Expected promoted match slate_seq === null");
     for (const eid of [e4.id, e5.id, e6.id, e7.id]) {
-      const qEntry = state.queue.find((q) => q.id === eid);
-      assert.ok(qEntry, `Expected entry ${eid} in queue`);
-      assert.equal(qEntry.status, "playing", `Expected entry ${eid} status === playing`);
+      assert.equal(state.queue.find((q) => q.id === eid)?.status, "playing", `entry ${eid} playing`);
     }
 
-    // 10) reorder + lowest-seq auto-promotion
+    // 10) reorder
     const mk = async (ids) =>
       (
         await (
@@ -441,8 +452,7 @@ async function run() {
       ).entry;
       ids4.push(e.id);
     }
-    // step 8's auto-promotion refilled the deck; clear it so the reorder checks
-    // below start from an empty deck (✕ Cancel does not refill)
+    // start from an empty deck (✕ Cancel does not refill)
     for (const left of await sl()) await fetch(`${BASE}/matches/${left.id}/slate`, { method: "DELETE" });
     const sA = await mk(ids4.slice(0, 4));
     const sB = await mk(ids4.slice(4));
