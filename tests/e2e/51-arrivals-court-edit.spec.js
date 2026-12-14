@@ -46,6 +46,8 @@ test("51.2 Edit courts: rename, re-time, switch off and add without restarting",
   await page.getByTestId("courts-edit-add").click();
   await rows.nth(2).getByLabel("Court name").fill("Court 8");
   await page.getByTestId("courts-edit-save").click();
+  await expect(page.getByTestId("courts-edit-confirm-text")).toContainText("add Court 8");
+  await page.getByTestId("courts-edit-save").click();
   await expect(page.getByTestId("courts-edit-dialog")).toHaveCount(0);
 
   await expect(page.locator("text=Court 6").first()).toBeVisible();
