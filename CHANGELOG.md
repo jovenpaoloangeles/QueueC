@@ -6,6 +6,22 @@ the version that matters for self-hosters).
 
 ## [Unreleased]
 
+## [1.10.1] — 2026-12-14
+
+### Changed
+
+- Ending a game no longer sends the next On Deck lineup onto the court. The
+  court stays empty until you start a lineup there. If the deck has lineups,
+  it still refills from the players coming off court; an empty deck stays empty.
+- Adding or removing a court in Edit courts now asks "Are you sure…?" before saving.
+
+### Fixed
+
+- The wait clock restarts when a player's game ends (or they're subbed out),
+  instead of counting every non-playing minute of the night. This is the clock
+  the matcher already used. The header's longest and average wait follow it,
+  and a pause no longer adds to it.
+
 ## [1.10.0] — 2026-12-09
 
 ### Added
