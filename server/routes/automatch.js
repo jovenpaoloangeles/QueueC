@@ -148,10 +148,10 @@ function insertSlates(id, slate, now) {
   return slateIds;
 }
 
-/** Top the deck back up to SLATE_CAP after a lineup left it through an
- *  auto-promotion. Call inside the promotion's transaction, before broadcast.
+/** Top the deck back up to SLATE_CAP when a game ends and the deck is in use
+ *  (PATCH /matches/:id/end). Call inside that transaction, before broadcast.
  *  Fewer than 8 waiting players (or a full deck) → nothing to add; 4 always stay waiting.
- *  ✕ Cancel and ▶ Start now deliberately do not call this: a lineup the queue
+ *  ✕ Cancel and ▶ Start deliberately do not call this: a lineup the queue
  *  master removed or sent out by hand must not be re-planned behind their back.
  *  ponytail: always on — add a per-session setting if a queue master who
  *  builds lineups by hand needs the old behaviour. */

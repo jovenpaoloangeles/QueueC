@@ -199,10 +199,11 @@ async function multiSlateTests() {
   }
 }
 
-// Deck auto-refill: when a match ends and the next lineup steps onto the court,
-// the deck is topped back up to SLATE_CAP from the waiting queue — but only
+// Deck auto-refill: a match ending never moves the deck onto the court (it
+// waits for the queue master's ▶ Start). If the deck is in use when a game
+// ends, it is topped back up to SLATE_CAP from the waiting queue — but only
 // with 8+ waiting, so the matcher has a choice and the 4 who just finished
-// aren't replayed together. ▶ Start now and an empty deck do not refill.
+// aren't replayed together. ▶ Start, ✕ Cancel and an empty deck do not refill.
 async function refillTests() {
   const api = (path, method = "GET", body) =>
     fetch(`${BASE}${path}`, {
@@ -223,6 +224,15 @@ async function refillTests() {
       team2_p1: ids[2],
       team2_p2: ids[3] ?? null,
     });
+  // end the live game, then ▶ Start the top deck lineup on the freed court
+  const endAndGo = async (st, courtId) => {
+    await end(st.activeMatches[0].id);
+    const mid = await snap();
+    assert.equal(mid.activeMatches.length, 0, "ending a game leaves the court empty");
+    const top = mid.slatedMatches[0];
+    const r = await api(`/matches/${top.id}/start`, "POST", { court_id: courtId });
+    assert.equal(r.status, 200, "deck lineup started by hand");
+  };
   const slate = (sid, ids) =>
     api("/matches/slate", "POST", {
       session_id: sid,
@@ -245,13 +255,13 @@ async function refillTests() {
     st = await snap();
     assert.equal(st.slatedMatches.length, 3, "setup: deck full");
 
-    await end(st.activeMatches[0].id);
+    await endAndGo(st, courts[0].id);
     st = await snap();
     assert.deepEqual(ids4(st.activeMatches[0]), w.slice(4, 8), "the top lineup was promoted");
     assert.equal(st.slatedMatches.length, 2, "only the 4 who just finished are waiting — no refill");
     assert.equal(await waitingCount(), 4);
 
-    await end(st.activeMatches[0].id);
+    await endAndGo(st, courts[0].id);
     st = await snap();
     assert.deepEqual(ids4(st.activeMatches[0]), w.slice(8, 12), "the next lineup was promoted");
     assert.equal(st.slatedMatches.length, 2, "8 waiting → one lineup planned");
@@ -271,7 +281,7 @@ async function refillTests() {
     await startMatch(session.id, courts[0].id, w.slice(0, 4));
     await slate(session.id, w.slice(4, 8));
     let st = await snap();
-    await end(st.activeMatches[0].id);
+    await endAndGo(st, courts[0].id);
     st = await snap();
     assert.deepEqual(ids4(st.activeMatches[0]), w.slice(4, 8), "the deck lineup was promoted");
     assert.equal(
@@ -284,25 +294,22 @@ async function refillTests() {
     await api(`/sessions/${session.id}/end`, "PATCH");
   }
 
-  // B2. 9 players, 1 court — the deck empties with 5 waiting (the four who
-  // finished + one more): one lineup is planned so the court never sits idle
+  // B2. 9 players, 1 court, nothing On Deck — lineups built by hand: a game
+  // ending does not start planning the deck
   session = await mkSession(9, 1, "RefillB2");
   try {
     const w = (await snap()).queue.map((e) => e.id);
     const { courts } = await api(`/sessions/${session.id}/courts`);
     await startMatch(session.id, courts[0].id, w.slice(0, 4));
-    await slate(session.id, w.slice(4, 8));
-    let st = await snap();
-    await end(st.activeMatches[0].id);
-    st = await snap();
-    assert.equal(st.slatedMatches.length, 1, "empty deck + 5 waiting → one lineup planned");
-    assert.equal(await waitingCount(), 1);
-    assert.ok(ids4(st.slatedMatches[0]).includes(w[8]), "…and the player who was already waiting is in it");
+    await end((await snap()).activeMatches[0].id);
+    const st = await snap();
+    assert.equal(st.slatedMatches.length, 0, "an empty deck stays empty");
+    assert.equal(await waitingCount(), 9);
   } finally {
     await api(`/sessions/${session.id}/end`, "PATCH");
   }
 
-  // C. ▶ Start now does not refill — the deck is left as the QM arranged it
+  // C. ▶ Start does not refill — the deck is left as the QM arranged it
   session = await mkSession(12, 1, "RefillC");
   try {
     const w = (await snap()).queue.map((e) => e.id);
@@ -319,6 +326,17 @@ async function refillTests() {
     await api(`/sessions/${session.id}/end`, "PATCH");
   }
 
+  // C. ✕ Cancel does not refill — a lineup the QM removed is not re-planned
+  session = await mkSession(12, 1, "RefillC");
+  try {
+    const w = (await snap()).queue.map((e) => e.id);
+    const { slate: s1 } = await slate(session.id, w.slice(0, 4));
+    await api(`/matches/${s1.id}/slate`, "DELETE");
+    assert.equal((await snap()).slatedMatches.length, 0, "cancel left the deck empty");
+  } finally {
+    await api(`/sessions/${session.id}/end`, "PATCH");
+  }
+
   // D. Fewer than 4 waiting after a promotion → nothing to refill with
   session = await mkSession(7, 1, "RefillD");
   try {
@@ -327,7 +345,7 @@ async function refillTests() {
     await startMatch(session.id, courts[0].id, [w[0], null, w[1], null]); // singles: 2 on court
     await slate(session.id, w.slice(2, 6)); // 4 on deck
     let st = await snap();
-    await end(st.activeMatches[0].id);
+    await endAndGo(st, courts[0].id);
     st = await snap();
     assert.equal(st.activeMatches[0].format, "doubles", "the deck lineup was promoted");
     assert.equal(st.slatedMatches.length, 0, "3 waiting is not a lineup — nothing refilled");

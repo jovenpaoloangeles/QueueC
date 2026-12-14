@@ -189,7 +189,7 @@ test("28.5 reorder: moving #2 up swaps the order", async ({ page }) => {
   expect(await cards.nth(1).innerText()).toContain(rowA.team1_p1_name);
 });
 
-test("28.6 ending the live match promotes slate #1 and the deck refills behind it; panel stays mounted", async ({
+test("28.6 ending a game leaves the court empty and refills the deck behind; Start sends #1 on", async ({
   page,
 }) => {
   await seedLiveMatch(page);
@@ -197,16 +197,21 @@ test("28.6 ending the live match promotes slate #1 and the deck refills behind i
   await seedSlate(page);
   const [first, second] = (await liveState(page)).slatedMatches.map((m) => m.id);
   await endMatch(page, "Court 1");
-  // 16 players: 4 on court, 8 on deck, 4 waiting → after the promotion 8 are
-  // waiting (the four who just played + the four who were waiting) → 1 refill,
-  // 4 stay waiting so the next refill still has a choice
-  await expect.poll(async () => (await liveState(page)).slatedMatches.map((m) => m.id)).toHaveLength(2);
-  const st = await liveState(page);
-  expect(st.activeMatches.map((m) => m.id)).toContain(first);
-  expect(st.slatedMatches[0].id).toBe(second); // the old #2 is up next; refills go behind it
+  // 16 players: 8 on deck, 8 waiting after the game (the four who just played
+  // + the four who were waiting) → 1 refill behind #2, 4 stay waiting
+  await expect.poll(async () => (await liveState(page)).slatedMatches).toHaveLength(3);
+  let st = await liveState(page);
+  expect(st.activeMatches).toHaveLength(0); // nothing went on court by itself
+  expect(st.slatedMatches.slice(0, 2).map((m) => m.id)).toEqual([first, second]);
+  await expect(page.getByTestId("on-deck-count")).toHaveText("3");
+
+  await page.getByTestId(`slate-start-${first}`).click();
+  const c1 = st.courts.find((c) => c.label === "Court 1");
+  await page.getByTestId(`slate-start-court-${c1.id}`).click();
+  await expect.poll(async () => (await liveState(page)).activeMatches.map((m) => m.id)).toEqual([first]);
+  st = await liveState(page);
+  expect(st.slatedMatches[0].id).toBe(second); // the old #2 is up next
   await expect(panel(page)).toBeVisible();
-  await expect(page.getByTestId("on-deck-pos-1")).toBeVisible();
-  await expect(page.getByTestId("on-deck-pos-2")).toBeVisible();
   await expect(page.getByTestId("on-deck-count")).toHaveText("2");
   await expect(page.getByTestId(`slate-row-${second}`)).toBeVisible();
 });
@@ -252,8 +257,6 @@ test("28.9 Start now: a slated lineup goes live on a chosen free court immediate
   const courts = (await liveState(page)).courts;
   const freeCourt = courts.find((c) => c.label === "Court 2");
   expect(freeCourt).toBeTruthy();
-  const before = await page.locator("[data-entry-id]").count();
-
   await expect(page.getByTestId(`slate-start-${id}`)).toBeEnabled();
   await page.getByTestId(`slate-start-${id}`).click();
   const dialog = page.getByTestId("ondeck-start-dialog");
@@ -264,13 +267,11 @@ test("28.9 Start now: a slated lineup goes live on a chosen free court immediate
   await page.getByTestId(`slate-start-court-${freeCourt.id}`).click();
 
   const st = await liveState(page);
-  expect(st.slatedMatches).toHaveLength(0);
+  expect(st.slatedMatches.map((m) => m.id)).not.toContain(id);
   expect(st.activeMatches).toHaveLength(2);
   const live = st.activeMatches.find((m) => m.id === id);
   expect(live.court_number).toBe(freeCourt.id);
   expect(live.slate_seq).toBeNull();
-  // players were hidden as 'staged' already; they're hidden as 'playing' now
-  await expect(page.locator("[data-entry-id]")).toHaveCount(before);
   await expect(page.getByTestId(`slate-row-${id}`)).toHaveCount(0);
   await expect(page.getByTestId("toast")).toContainText("Lineup started on Court 2");
 });
@@ -300,9 +301,8 @@ test("28.10 Start now: abort keeps the slate; disabled while no court is free", 
   const third = slateIds[slateIds.length - 1]; // newest = highest seq (slateIds[0] is the first slate)
   await expect(page.getByTestId(`slate-start-${third}`)).toBeDisabled();
 
-  // free a court again → Start now re-enables. Freeing while any slate exists
-  // auto-promotes the lowest, so cancel both slates first (players return),
-  // end the match with nothing on deck, then slate fresh.
+  // free a court again → Start now re-enables (cancel both slates first so
+  // their players return, end the match, then slate fresh)
   for (const sid of [id, third]) {
     await page.getByTestId(`slate-cancel-${sid}`).click();
     await page.getByTestId("ondeck-cancel-confirm").click();
