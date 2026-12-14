@@ -195,7 +195,8 @@ router.delete("/queue/:entryId", (c) => {
   const inMatch = db
     .prepare(`SELECT 1 FROM matches WHERE ? IN (team1_p1, team1_p2, team2_p1, team2_p2) LIMIT 1`)
     .get(Number(entryId));
-  if (inMatch) {
+  // last_played_at also covers a subbed-out player, whom no match row names
+  if (inMatch || entry.last_played_at != null) {
     return c.json({ error: "Entry has match history — fix the match instead" }, 409);
   }
   db.prepare("DELETE FROM queue_entries WHERE id = ?").run(entryId);

@@ -70,6 +70,19 @@ async function main() {
   assert.equal(waiting.status, 200);
   assert.equal((await api(`/api/queue/${ids[3]}`, "DELETE")).status, 404);
 
+  // subbed-out entry: they played, though the match row no longer names them
+  // (games_played stays 0) — removing would erase their court time
+  const { player: subP } = await api("/api/players", "POST", { name: `RemoveSub-${Date.now()}` });
+  const { entry: sub } = await api(`/api/sessions/${session.id}/checkin`, "POST", { player_id: subP.id });
+  const swapped = await api(`/api/matches/${made.match.id}/substitute`, "PATCH", {
+    out_entry: ids[2],
+    in_entry: sub.id,
+  });
+  assert.equal(swapped.status, 200, `substitute ok (got ${swapped.status}: ${swapped.error})`);
+  await api(`/api/queue/${ids[2]}/status`, "PATCH", { status: "waiting" });
+  const subbedOut = await api(`/api/queue/${ids[2]}`, "DELETE");
+  assert.equal(subbedOut.status, 409, "a subbed-out player has history — they go home instead");
+
   console.log("queue-remove.test.js: all assertions passed");
 }
 
