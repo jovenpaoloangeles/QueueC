@@ -319,8 +319,8 @@ router.patch("/:id/substitute", async (c) => {
   db.transaction(() => {
     db.prepare(`UPDATE matches SET ${seat} = ? WHERE id = ?`).run(in_entry, match.id);
     db.prepare(
-      "UPDATE queue_entries SET status = 'resting', status_updated_at = ?, rest_started_at = ?, total_seconds_played = total_seconds_played + ? WHERE id = ?",
-    ).run(now, now, Math.max(0, playedTo - match.started_at), out_entry);
+      "UPDATE queue_entries SET status = 'resting', status_updated_at = ?, rest_started_at = ?, last_played_at = ?, total_seconds_played = total_seconds_played + ? WHERE id = ?",
+    ).run(now, now, playedTo, Math.max(0, playedTo - match.started_at), out_entry);
     // match end credits the whole game to whoever holds the seat; pre-debit the
     // part the sub sat out so their wait clock keeps it.
     // ponytail: a later history correction (recomputeEntries) re-credits the
