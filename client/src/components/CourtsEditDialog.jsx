@@ -37,7 +37,13 @@ export default function CourtsEditDialog({ session, courts, onClose }) {
   const [opened] = useState(() => courts); // snapshot: Save diffs against what the user saw, not live SSE state
   const [rows, setRows] = useState(() => courts.map(rowOf));
   const [saving, setSaving] = useState(false);
-  const patchRow = (i, patch) => setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
+  // adding or removing a court asks once more before Save goes through
+  const [confirming, setConfirming] = useState(false);
+  const edit = (fn) => {
+    setConfirming(false);
+    setRows(fn);
+  };
+  const patchRow = (i, patch) => edit((rs) => rs.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
 
   // "HH:MM" → epoch seconds on the session's day
   // ponytail: same-day only — a session crossing midnight needs a date on the close time
@@ -58,9 +64,19 @@ export default function CourtsEditDialog({ session, courts, onClose }) {
       : badRow
         ? `${badRow.label || "A court"} closes before it opens`
         : null;
+  const names = (rs) => rs.map((r) => r.label.trim() || "a court").join(", ");
+  const adding = rows.filter((r) => r.id == null && !r.remove);
+  const removing = rows.filter((r) => r.id != null && r.remove);
+  const confirmText = [
+    adding.length && `add ${names(adding)}`,
+    removing.length && `remove ${names(removing)}`,
+  ]
+    .filter(Boolean)
+    .join(" and ");
 
   async function save() {
     if (error || saving) return;
+    if (confirmText && !confirming) return setConfirming(true);
     setSaving(true);
     const work = rows.map((r) => ({ ...r }));
     try {
@@ -178,7 +194,7 @@ export default function CourtsEditDialog({ session, courts, onClose }) {
                 className="rounded-full text-muted-foreground hover:text-destructive"
                 onClick={() =>
                   r.id == null
-                    ? setRows((rs) => rs.filter((_, idx) => idx !== i))
+                    ? edit((rs) => rs.filter((_, idx) => idx !== i))
                     : patchRow(i, { remove: !r.remove })
                 }
               >
@@ -192,7 +208,7 @@ export default function CourtsEditDialog({ session, courts, onClose }) {
             data-testid="courts-edit-add"
             className="self-start rounded-full"
             onClick={() =>
-              setRows((rs) => [
+              edit((rs) => [
                 ...rs,
                 {
                   id: null,
@@ -213,12 +229,26 @@ export default function CourtsEditDialog({ session, courts, onClose }) {
             </p>
           )}
         </div>
+        {confirming && (
+          <p className="text-sm font-medium" data-testid="courts-edit-confirm-text">
+            Are you sure you want to {confirmText}?
+          </p>
+        )}
         <DialogFooter>
-          <Button variant="ghost" disabled={saving} onClick={onClose}>
-            Cancel
+          <Button
+            variant="ghost"
+            disabled={saving}
+            onClick={() => (confirming ? setConfirming(false) : onClose())}
+          >
+            {confirming ? "Back" : "Cancel"}
           </Button>
-          <Button data-testid="courts-edit-save" disabled={!!error || saving} onClick={save}>
-            Save
+          <Button
+            data-testid="courts-edit-save"
+            variant={confirming && removing.length ? "destructive" : "default"}
+            disabled={!!error || saving}
+            onClick={save}
+          >
+            {confirming ? "Yes, save" : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>

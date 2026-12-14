@@ -32,8 +32,13 @@ const openEditor = async (page) => {
   await expect(page.getByTestId("courts-edit-dialog")).toBeVisible();
   return page.getByTestId("courts-edit-row");
 };
-const save = async (page) => {
+// adding/removing a court asks once more: Save → "Are you sure…" → Yes, save
+const save = async (page, confirm = false) => {
   await page.getByTestId("courts-edit-save").click();
+  if (confirm) {
+    await expect(page.getByTestId("courts-edit-confirm-text")).toBeVisible();
+    await page.getByTestId("courts-edit-save").click();
+  }
   await expect(page.getByTestId("courts-edit-dialog")).toHaveCount(0);
 };
 const courtCard = (page, label) => page.getByTestId("court-card").filter({ hasText: label });
@@ -83,11 +88,12 @@ test("53.3 an unused court can be removed; one with games is refused with the re
   let rows = await openEditor(page);
   await rows.nth(2).getByTestId("courts-edit-remove").click();
   await expect(rows.nth(2).getByTestId("courts-edit-remove")).toHaveText("Keep");
-  await save(page);
+  await save(page, true);
   expect((await liveState(page)).courts.map((c) => c.label)).toEqual(["Court 1", "Court 2"]);
 
   rows = await openEditor(page);
   await rows.nth(0).getByTestId("courts-edit-remove").click();
+  await page.getByTestId("courts-edit-save").click();
   await page.getByTestId("courts-edit-save").click();
   await expect(page.getByTestId("toast")).toContainText("has games on it");
   await expect(page.getByTestId("courts-edit-dialog")).toBeVisible();
@@ -147,7 +153,7 @@ test("53.7 a court added mid-session gets a lineup straight away", async ({ page
   await openEditor(page);
   await page.getByTestId("courts-edit-add").click();
   await page.getByTestId("courts-edit-row").nth(1).getByLabel("Court name").fill("Court 8");
-  await save(page);
+  await save(page, true);
   await expect(page.getByTestId("court-card")).toHaveCount(2);
 
   await page.getByTestId("btn-smart-match").click();
@@ -193,4 +199,22 @@ test("53.10 removing every court is blocked in the dialog", async ({ page }) => 
   await rows.nth(1).getByTestId("courts-edit-remove").click();
   await expect(page.getByTestId("courts-edit-error")).toHaveText("Keep at least one court");
   await expect(page.getByTestId("courts-edit-save")).toBeDisabled();
+});
+
+test("53.9 adding or removing a court asks first; Back changes nothing", async ({ page }) => {
+  await fullSetup(page, { courts: 2, playerNames: EIGHT });
+  const rows = await openEditor(page);
+  await rows.nth(1).getByTestId("courts-edit-remove").click();
+  await page.getByTestId("courts-edit-add").click();
+  await rows.nth(2).getByLabel("Court name").fill("Court 9");
+  await page.getByTestId("courts-edit-save").click();
+  await expect(page.getByTestId("courts-edit-confirm-text")).toHaveText(
+    "Are you sure you want to add Court 9 and remove Court 2?",
+  );
+  await expect(page.getByTestId("courts-edit-save")).toHaveText("Yes, save");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByTestId("courts-edit-confirm-text")).toHaveCount(0);
+  expect((await liveState(page)).courts.map((c) => c.label)).toEqual(["Court 1", "Court 2"]);
+  await save(page, true);
+  expect((await liveState(page)).courts.map((c) => c.label)).toEqual(["Court 1", "Court 9"]);
 });
