@@ -48,6 +48,14 @@ export function manualEntryRefusal(from, to) {
   return null;
 }
 
+/** Seconds an entry has been waiting at `now`: since their last game ended, or
+ *  — before their first game — since check-in minus any court time (a sub's
+ *  pre-debit). Same clock the matcher uses (smartQueue waitMinutes). */
+export function waitSecs(now, e) {
+  const since = e.last_played_at ?? (e.checked_in_at ?? now) + (e.total_seconds_played ?? 0);
+  return Math.max(0, now - since);
+}
+
 // ---- session: started_at / paused_at / ended_at ------------------------------
 export const SESSION = {
   draft: ["live", "ended"],

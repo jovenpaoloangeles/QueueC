@@ -1,7 +1,7 @@
-// Wait clock (net wait = now − checked_in_at − total_seconds_played), on a fake
-// clock with its own temp DB: time on the setup screen before Start is not
-// waiting, and a mid-match substitute is credited only the court time they
-// actually played.
+// Wait clock (waitSecs in server/logic/states.js), on a fake clock with its own
+// temp DB: time on the setup screen before Start is not waiting, the clock
+// restarts when a player's game ends (or they're subbed out), and a pause
+// freezes it.
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +17,7 @@ process.env.DB_PATH = join(mkdtempSync(join(tmpdir(), "qc-wait-")), "t.db");
 process.env.PLAYERS_PATH = "/nonexistent";
 const { default: app } = await import("../app.js");
 const { currentState } = await import("./sse.js");
+const { waitSecs } = await import("../logic/states.js");
 
 const api = async (path, method = "GET", body) =>
   (
@@ -30,7 +31,7 @@ const api = async (path, method = "GET", body) =>
   ).json();
 const waitMin = (entryId) => {
   const e = currentState().queue.find((q) => q.id === entryId);
-  return (clock - e.checked_in_at - e.total_seconds_played) / 60;
+  return waitSecs(clock, e) / 60;
 };
 
 const pids = [];
@@ -65,7 +66,22 @@ at(40);
 await api(`/matches/${match.id}/substitute`, "PATCH", { out_entry: entry[0], in_entry: entry[4] });
 at(45);
 await api(`/matches/${match.id}/end`, "PATCH", { team1_score: 21, team2_score: 15 });
-assert.equal(waitMin(entry[4]), 10, "sub waited 30→40, played 40→45");
+assert.equal(waitMin(entry[4]), 0, "the sub just came off court");
 assert.equal(waitMin(entry[0]), 5, "subbed-out player played 30→40, off since 40");
 assert.equal(waitMin(entry[1]), 0, "full-game players just came off");
+
+// the clock restarts after each game — it is not the whole night's total
+at(55);
+assert.equal(waitMin(entry[1]), 10, "came off at 45, waiting since");
+assert.equal(
+  currentState().stats.avg_wait_seconds,
+  600,
+  "header avg uses the same clock (the 4 off at 45; W0 is resting)",
+);
+
+// a pause freezes it
+await api(`/sessions/${sid}/pause`, "PATCH");
+at(65);
+await api(`/sessions/${sid}/resume`, "PATCH");
+assert.equal(waitMin(entry[1]), 10, "10 paused minutes are not waiting");
 console.log("wait-clock.test.js: all assertions passed");

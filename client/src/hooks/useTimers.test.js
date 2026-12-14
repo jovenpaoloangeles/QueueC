@@ -35,3 +35,7 @@ console.assert(netWait(1000, { checked_in_at: 900, total_seconds_played: 500 }) 
 console.assert(netWait(1000, {}) === 0, "netWait without checked_in_at is 0");
 
 console.log("useTimers.test.js: all assertions passed");
+console.assert(
+  netWait(1000, { checked_in_at: 0, total_seconds_played: 100, last_played_at: 900 }) === 100,
+  "netWait restarts when the last game ended",
+);

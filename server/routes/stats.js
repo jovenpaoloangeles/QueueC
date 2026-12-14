@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import db from "../db.js";
 import { loadRatings } from "../logic/ratings.js";
+import { waitSecs } from "../logic/states.js";
 import { broadcast } from "./sse.js";
 
 const router = new Hono();
@@ -299,14 +300,11 @@ router.get("/sessions/:id/stats", (c) => {
 
   const waiters = db
     .prepare(
-      "SELECT checked_in_at, total_seconds_played FROM queue_entries WHERE session_id = ? AND status = 'waiting'",
+      "SELECT checked_in_at, total_seconds_played, last_played_at FROM queue_entries WHERE session_id = ? AND status = 'waiting'",
     )
     .all(sid);
   const avg_wait_seconds = waiters.length
-    ? Math.round(
-        waiters.reduce((sum, e) => sum + (now - e.checked_in_at - e.total_seconds_played), 0) /
-          waiters.length,
-      )
+    ? Math.round(waiters.reduce((sum, e) => sum + waitSecs(now, e), 0) / waiters.length)
     : 0;
 
   const shuttles = db

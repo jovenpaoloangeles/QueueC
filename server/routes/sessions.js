@@ -188,6 +188,9 @@ router.patch("/:id/resume", (c) => {
       now,
       id,
     );
+    db.prepare(
+      "UPDATE queue_entries SET last_played_at = min(last_played_at + ?, ?) WHERE session_id = ? AND last_played_at IS NOT NULL",
+    ).run(delta, now, id);
     // Ended matches keep their true timestamps — duration already fixed.
     db.prepare(
       "UPDATE matches SET started_at = min(started_at + ?, ?) WHERE session_id = ? AND ended_at IS NULL",

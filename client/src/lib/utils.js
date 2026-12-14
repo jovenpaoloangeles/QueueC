@@ -7,16 +7,13 @@ import {
   LAST_CALL_SECS,
   matchPhase,
   sessionPhase,
+  waitSecs,
 } from "../../../server/logic/states.js";
 
 export { courtOpen, courtPhase, LAST_CALL_SECS, matchPhase, sessionPhase };
 
-/** Net queue wait in seconds: time since check-in minus time already spent
- *  playing (the server adds total_seconds_played on match end). Rest does not
- *  pause the clock (reversed in R7) — it resets only via played-time accounting. */
-export function netWait(now, entry) {
-  return Math.max(0, now - (entry.checked_in_at ?? now) - (entry.total_seconds_played ?? 0));
-}
+/** Queue wait in seconds; resets when a game ends (see waitSecs). */
+export const netWait = waitSecs;
 
 /** Duration in seconds → mm:ss. */
 export function fmtClock(s) {
