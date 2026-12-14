@@ -50,7 +50,8 @@ export default function QueueGrid({
   const [order, setOrder] = useState([]);
   const [tab, setTab] = useState("all");
   const [filter, setFilter] = useState("");
-  const [pendingRemove, setPendingRemove] = useState(null); // confirm-dialog target
+  // confirm-dialog target: { kind: "remove" | "home", entry }
+  const [pending, setPending] = useState(null);
   const [removing, setRemoving] = useState(false);
   const [arriving, setArriving] = useState(false);
   const toast = useToast();
@@ -136,6 +137,24 @@ export default function QueueGrid({
         }
       });
 
+  // the confirm target left the queue (moved or removed on another device):
+  // close the dialog rather than act on a stale card
+  useEffect(() => {
+    if (pending && !queue.some((e) => e.id === pending.entry.id && ["waiting", "resting"].includes(e.status)))
+      setPending(null);
+  }, [queue, pending]);
+
+  // a selected player who leaves the queue (removed, went home or put on a
+  // court on another device) leaves the selection too, so "N selected" and
+  // Add to On Deck never count a ghost. Identity-stable when nothing changes.
+  useEffect(() => {
+    if (queue.length === 0) return; // first paint, before SSE: keep a restored selection
+    const here = new Set(
+      queue.filter((e) => e.status === "waiting" || e.status === "resting").map((e) => e.id),
+    );
+    if (selection.some((id) => !here.has(id))) onSelectionChange((prev) => prev.filter((id) => here.has(id)));
+  }, [queue, selection, onSelectionChange]);
+
   // order survives SSE pushes (every 1s) so an optimistic drag doesn't snap
   // back — but when the id SET changes (check-in insert, removal) the server's
   // order is the truth: alphabetical inserts land mid-list, not at the end
@@ -194,6 +213,7 @@ export default function QueueGrid({
   // v1.6 gone home: off the queue (status left), kept in attendance; Undo puts
   // them back as they were, and checking them in again later revives them too
   function goneHome(entry) {
+    setPending(null);
     setEntryStatus(entry.id, "left")
       .then(() => {
         onSelectionChange((prev) => prev.filter((s) => s !== entry.id));
@@ -218,13 +238,14 @@ export default function QueueGrid({
       .catch((err) => toast(err?.data?.error ?? "Could not remove player", "error"))
       .finally(() => {
         setRemoving(false);
-        setPendingRemove(null);
+        setPending(null);
       });
   }
 
   // drafted entries (court draft / on-deck builder) leave the list entirely —
   // they are not merely disabled
   const notDrafted = (e) => !draftedIds.has(e.id);
+  const home = pending?.kind === "home";
   const waiting = queue.filter((e) => e.status === "waiting" && notDrafted(e));
   const resting = queue.filter((e) => e.status === "resting" && notDrafted(e));
   const fq = filter.trim().toLowerCase();
@@ -479,14 +500,12 @@ export default function QueueGrid({
             }}
             onDropOn={handleDropOnPlayer}
             onToggleRest={toggleRest}
-            onRemove={setPendingRemove}
-            onGoneHome={goneHome}
+            onRemove={(entry) => setPending({ kind: "remove", entry })}
+            onGoneHome={(entry) => setPending({ kind: "home", entry })}
           />
         ))}
       </div>
 
-      {/* Remove-confirm gate: destructive, so the button only arms the dialog.
-          Esc/backdrop = keep. One dialog grid-wide. */}
       {selection.length > 0 && (
         /* pinned to the bottom of the screen while picking, wherever the queue is scrolled */
         <div
@@ -519,39 +538,49 @@ export default function QueueGrid({
           </Button>
         </div>
       )}
+      {/* Remove / Went home confirm gate: the card buttons only arm this dialog.
+          Esc/backdrop = keep. One dialog grid-wide; it closes itself if the
+          card leaves the queue (moved or removed on another device). */}
       <Dialog
-        open={pendingRemove != null}
+        open={pending != null}
         onOpenChange={(open) => {
-          if (!open) setPendingRemove(null);
+          if (!open) setPending(null);
         }}
       >
-        <DialogContent className="sm:max-w-xs" data-testid="remove-player-dialog">
+        <DialogContent
+          className="sm:max-w-xs"
+          data-testid={home ? "gone-home-dialog" : "remove-player-dialog"}
+        >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <span aria-hidden="true">✕</span>
-              Remove {pendingRemove?.name}?
+              {!home && <span aria-hidden="true">✕</span>}
+              {home ? `${pending?.entry.name} went home?` : `Remove ${pending?.entry.name}?`}
             </DialogTitle>
-            <DialogDescription>They leave the queue and are checked out of this session.</DialogDescription>
+            <DialogDescription>
+              {home
+                ? "They leave the queue but keep their games and stats. Check them in again if they come back."
+                : "They leave the queue and are checked out of this session."}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              data-testid="remove-player-abort"
-              onClick={() => setPendingRemove(null)}
+              data-testid={home ? "gone-home-abort" : "remove-player-abort"}
+              onClick={() => setPending(null)}
             >
               Keep
             </Button>
             <Button
               type="button"
-              variant="destructive"
+              variant={home ? "default" : "destructive"}
               size="sm"
-              data-testid="remove-player-confirm"
+              data-testid={home ? "gone-home-confirm" : "remove-player-confirm"}
               disabled={removing}
-              onClick={() => removePlayer(pendingRemove)}
+              onClick={() => (home ? goneHome(pending.entry) : removePlayer(pending.entry))}
             >
-              Remove player
+              {home ? "Went home" : "Remove player"}
             </Button>
           </DialogFooter>
         </DialogContent>
