@@ -30,8 +30,31 @@ test("50.2 a player with games can go home and is off the queue", async ({ page 
     .first();
   const name = (await card.locator(".text-base.font-medium").textContent()).trim();
   await card.getByTestId("gone-home").click();
+  // asks first; Keep leaves them in the queue
+  await expect(page.getByTestId("gone-home-dialog")).toContainText(`${name} went home?`);
+  await page.getByTestId("gone-home-abort").click();
+  await expect(page.getByTestId("gone-home-dialog")).toHaveCount(0);
+  await expect(page.locator("[data-entry-id]").filter({ hasText: name })).toHaveCount(1);
+
+  await card.getByTestId("gone-home").click();
+  await page.getByTestId("gone-home-confirm").click();
   await expect(page.getByTestId("toast")).toContainText(`${name} went home`);
   await expect(page.locator("[data-entry-id]").filter({ hasText: name })).toHaveCount(0);
+});
+
+test("50.2b a subbed-out player (0 games) goes home — Remove would erase their court time", async ({
+  page,
+}) => {
+  await fullSetup(page);
+  const slate = await seedLiveMatch(page);
+  const sub = (await liveState(page)).queue.find((e) => e.status === "waiting");
+  const out = slate.team1_p1;
+  const r = await api(page, `/matches/${slate.id}/substitute`, "PATCH", { out_entry: out, in_entry: sub.id });
+  expect(r.ok()).toBe(true);
+  await api(page, `/queue/${out}/status`, "PATCH", { status: "waiting" });
+  const card = page.locator(`[data-entry-id="${out}"]`);
+  await expect(card.getByTestId("gone-home")).toBeVisible();
+  await expect(card.getByTestId("remove-player")).toHaveCount(0);
 });
 
 test("50.3 newcomers show a next-game estimate", async ({ page }) => {

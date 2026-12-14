@@ -28,6 +28,8 @@ export default function PlayerCard({
   const isResting = entry.status === "resting";
   const wait = waitSecs ?? 0;
   const gamesPlayed = entry.games_played ?? 0;
+  // been on court (a subbed-out player has 0 games but did play): Went home, not Remove
+  const hasPlayed = gamesPlayed > 0 || entry.last_played_at != null;
   const avgRating = entry.avg_rating;
   const starsOn = Math.max(0, Math.min(5, Math.round(Number(avgRating))));
 
@@ -164,7 +166,7 @@ export default function PlayerCard({
           </Button>
         )}
         {/* v1.6: once they've played, Remove (check-in undo) is refused — they go home instead */}
-        {(isWaiting || isResting) && gamesPlayed > 0 && onGoneHome && (
+        {(isWaiting || isResting) && hasPlayed && onGoneHome && (
           <Button
             variant="ghost"
             size="xs"
@@ -178,7 +180,7 @@ export default function PlayerCard({
             Went home
           </Button>
         )}
-        {(isWaiting || isResting) && gamesPlayed === 0 && onRemove && (
+        {(isWaiting || isResting) && !hasPlayed && onRemove && (
           <Button
             variant="ghost"
             size="xs"
