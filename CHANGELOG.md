@@ -6,6 +6,22 @@ the version that matters for self-hosters).
 
 ## [Unreleased]
 
+## [1.10.2] — 2026-12-14
+
+### Changed
+
+- "Went home" now asks for confirmation first, like Remove.
+
+### Fixed
+
+- A player who was subbed out of their only game showed Remove instead of
+  Went home, and removing them erased their court time from the session. The
+  server now refuses to remove anyone who has been on court.
+- A selected player who was removed, went home or was put on court from
+  another device stayed counted in "N selected". The selection now drops them.
+- The Remove dialog now closes by itself if that player leaves the queue
+  while it is open.
+
 ## [1.10.1] — 2026-12-14
 
 ### Changed
