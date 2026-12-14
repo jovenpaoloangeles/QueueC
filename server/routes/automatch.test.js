@@ -331,7 +331,7 @@ async function refillTests() {
   try {
     const w = (await snap()).queue.map((e) => e.id);
     const { slate: s1 } = await slate(session.id, w.slice(0, 4));
-    await api(`/matches/${s1.id}/slate`, "DELETE");
+    await fetch(`${BASE}/matches/${s1.id}/slate`, { method: "DELETE" }); // 204, no body
     assert.equal((await snap()).slatedMatches.length, 0, "cancel left the deck empty");
   } finally {
     await api(`/sessions/${session.id}/end`, "PATCH");
